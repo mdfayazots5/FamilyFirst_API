@@ -21,7 +21,7 @@ public sealed class VaultFamilySettingsConfiguration : IEntityTypeConfiguration<
         builder.Property(s => s.EmergencyAccessMode).HasConversion<int>().IsRequired().HasDefaultValue(EmergencyAccessMode.LoginRequired);
         builder.Property(s => s.EmergencyPinHash).HasMaxLength(200);
 
-        // Level 2 Admin Config (script 066)
+        // Advanced Admin Config (script 066)
         builder.Property(s => s.StorageMode).HasMaxLength(20).IsRequired().HasDefaultValue("AppManaged");
         builder.Property(s => s.StorageQuotaAlertThresholdPct).IsRequired().HasDefaultValue(90);
         builder.Property(s => s.OfflineCacheSizeMb).IsRequired().HasDefaultValue(500);

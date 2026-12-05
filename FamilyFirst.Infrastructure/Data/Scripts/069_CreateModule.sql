@@ -1,6 +1,6 @@
 -- ============================================================
 -- Script  : 069_CreateModule.sql
--- Purpose : Create tblModule — FamilyFirst Level 1 module registry.
+-- Purpose : Create tblModule — FamilyFirst core module registry.
 --           10 modules: AUTH, FAMILY, DASH, ATTEND, TASK, FEEDBACK,
 --           REWARDS, CALENDAR, NOTIF, ADMIN.
 --           ModuleId INT values match the Module enum in FamilyFirstEnums.cs.

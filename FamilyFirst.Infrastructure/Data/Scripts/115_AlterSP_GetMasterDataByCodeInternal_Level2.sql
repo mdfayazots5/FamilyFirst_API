@@ -23,10 +23,10 @@ GO
 -------------------------------------------------------------------------------------------------------------
 -- Version   Author                     Date           Remarks
 -------------------------------------------------------------------------------------------------------------
--- 1.0       Claude Project AI Engineer 01 Jun 2026    Creation — all FamilyFirst L1 tables
+-- 1.0       Claude Project AI Engineer 01 Jun 2026    Creation — all FamilyFirst core tables
 -- 1.1       Claude Project AI Engineer 01 Jun 2026    All codes route to dedicated tables; no fallback
--- 1.2       Claude Project AI Engineer 21 Nov 2026    Added Level 2 codes DocumentCategory, HealthRecordType,
---                                                    SafeZoneType, FinanceCategory (script 115). L1 branches unchanged.
+-- 1.2       Claude Project AI Engineer 21 Nov 2026    Added Vault/Medical/Safety/Finance/Reports codes DocumentCategory, HealthRecordType,
+--                                                    SafeZoneType, FinanceCategory (script 115). core branches unchanged.
 -------------------------------------------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE dbo.uspGetMasterDataByCodeInternal
 (
@@ -199,25 +199,25 @@ BEGIN
         FROM dbo.tblOTPType ot WITH (NOLOCK)
         WHERE ot.IsDeleted = 0 AND ot.IsPublished = 1 AND ot.Id = @ParsedGuid;
 
-    -- DocumentCategory -> tblDocumentCategory.DocumentCategoryId (Level 2)
+    -- DocumentCategory -> tblDocumentCategory.DocumentCategoryId
     ELSE IF @MasterDataCode = @DocumentCategoryCode
         SELECT TOP 1 dc.DocumentCategoryId AS MasterDataId
         FROM dbo.tblDocumentCategory dc WITH (NOLOCK)
         WHERE dc.IsDeleted = 0 AND dc.IsPublished = 1 AND dc.Id = @ParsedGuid;
 
-    -- HealthRecordType -> tblHealthRecordType.HealthRecordTypeId (Level 2)
+    -- HealthRecordType -> tblHealthRecordType.HealthRecordTypeId
     ELSE IF @MasterDataCode = @HealthRecordTypeCode
         SELECT TOP 1 hrt.HealthRecordTypeId AS MasterDataId
         FROM dbo.tblHealthRecordType hrt WITH (NOLOCK)
         WHERE hrt.IsDeleted = 0 AND hrt.IsPublished = 1 AND hrt.Id = @ParsedGuid;
 
-    -- SafeZoneType -> tblSafeZoneType.SafeZoneTypeId (Level 2)
+    -- SafeZoneType -> tblSafeZoneType.SafeZoneTypeId
     ELSE IF @MasterDataCode = @SafeZoneTypeCode
         SELECT TOP 1 szt.SafeZoneTypeId AS MasterDataId
         FROM dbo.tblSafeZoneType szt WITH (NOLOCK)
         WHERE szt.IsDeleted = 0 AND szt.IsPublished = 1 AND szt.Id = @ParsedGuid;
 
-    -- FinanceCategory -> tblFinanceCategory.FinanceCategoryId (Level 2)
+    -- FinanceCategory -> tblFinanceCategory.FinanceCategoryId
     ELSE IF @MasterDataCode = @FinanceCategoryCode
         SELECT TOP 1 fc.FinanceCategoryId AS MasterDataId
         FROM dbo.tblFinanceCategory fc WITH (NOLOCK)

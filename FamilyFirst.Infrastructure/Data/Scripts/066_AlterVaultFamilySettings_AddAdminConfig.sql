@@ -1,5 +1,5 @@
--- Extends tblVaultFamilySettings with Level 2 Advanced Admin Configuration columns.
--- No new tables — all L2 family-level admin config is stored here to avoid proliferating
+-- Extends tblVaultFamilySettings with Advanced Admin Configuration columns.
+-- No new tables — all Vault/Medical/Safety/Finance/Reports family-level admin config is stored here to avoid proliferating
 -- single-row per-family config tables (AC-01 storage, AC-04 thresholds, DV-07 emergency, AC-06 finance privacy).
 
 -- ── Storage Config (AC-01 / AC-02) ────────────────────────────────────────────

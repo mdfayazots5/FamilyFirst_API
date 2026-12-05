@@ -37,7 +37,7 @@ BEGIN
         APIRequestJson          NVARCHAR(1024) NULL,
         -- Module scope (FK to tblModule — which module owns this template)
         ModuleId                BIGINT NULL,
-        -- Optional link to tblAPITemplate (nullable — not required for FF Level 1)
+        -- Optional link to tblAPITemplate (nullable — not required for FF core)
         APITemplateId           BIGINT NULL,
 
         -- Audit columns
@@ -91,10 +91,10 @@ BEGIN
 END;
 GO
 
--- ── Seed: FamilyFirst Level 1 Static API Templates ────────────────────────
+-- ── Seed: FamilyFirst core Static API Templates ────────────────────────
 -- GetDataByCode: UI passes ModuleCode → SP returns dropdown options.
 -- GetDataBySearch: UI passes search params → SP returns list with pagination.
--- Seeded for the 10 Level 1 modules. SP names will be created per-module.
+-- Seeded for the 10 core modules. SP names will be created per-module.
 -- ModuleId values: AUTH=1, FAMILY=2, DASH=3, ATTEND=4, TASK=5,
 --                  FEEDBACK=6, REWARDS=7, CALENDAR=8, NOTIF=9, ADMIN=10
 

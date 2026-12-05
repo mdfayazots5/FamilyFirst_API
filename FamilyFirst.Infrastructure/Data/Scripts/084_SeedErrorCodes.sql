@@ -5,7 +5,7 @@
 --           uspGetErrorCodeById instead of hardcoded strings.
 --           ErrorCode values match the ErrorCode enum in
 --           FamilyFirstEnums.cs.
---           LanguageId = 1 (English — only language for Level 1).
+--           LanguageId = 1 (English — only language for core).
 -- Depends : 074_CreateErrorCode.sql
 -- ============================================================
 

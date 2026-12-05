@@ -4,6 +4,8 @@ Version: 2.0 | Maps to: ProjectOverview.md v2.0 | Last Updated: 2026-05-30
 ## Purpose
 This file is a navigation map only. It maps keywords to sections in ProjectOverview.md.
 It is not a logic source. Never use this file to make implementation decisions.
+Every session starts from the Tracker (`Tracker/knowledge/rules/how-we-work.md`). The Tracker item's `poRef` points to the section; use this map to find it.
+FamilyFirst is one project, so there are no Level 1 / Level 2 groupings (founder decision 2026-12-06).
 
 ---
 
@@ -54,7 +56,8 @@ It is not a logic source. Never use this file to make implementation decisions.
 | demo mode (REMOVED 2026-11-21), live data, repository pattern, emergency offline PWA | Section 20 | 20.4 Live Data, Offline & Demo Removal |
 | design system, colors, typography, shared components | Section 20 | 20.6 Design System |
 | drift, regression, broken flow, known issues | Section 21 | 21 Known Drift |
-| pending tasks, implementation tasks, cross-cutting, GUID contract, GetDataBySearch, GetDataByCode | Section 22 | 22.0–22.21 |
+| cross-cutting standards, implementation records, GUID contract, GetDataBySearch, GetDataByCode, P13A test gate, next SQL script number | Section 22 | 22.0–22.30 |
+| pending work, status, sprint, backlog, what is next, deferred items | **Tracker** (not ProjectOverview) | http://localhost:4310 · `Tracker/data/items.json` |
 | GetMasters, get master data, dropdown integration, master data API, remove hardcoded arrays | Section 22 | 22.20 |
 | EF shadow foreign key, invalid column name, navigation alias | Section 23 | 23.4 Shadow FK |
 | could not be translated, computed property, alias property in LINQ, missing Include in worker | Section 23 | 23.5 Computed/Alias in EF LINQ |
@@ -76,12 +79,12 @@ It is not a logic source. Never use this file to make implementation decisions.
 | Family Calendar | `CalendarController` | `src/features/calendar/` | Backend Ph15–16 · React Ph14–15 |
 | Notification Preferences | `NotificationsController` | `src/features/notifications/` | Backend Ph16–17 · React Ph17 |
 | Admin Configuration | `AdminController`, `FamilyAdminController` | `src/features/admin/`, `src/features/family_admin/` | Backend Ph19–20 · React Ph19–20 |
-| Document Vault (L2) | `DocumentVaultController` | `src/features/vault/` | L2 Priority 1 |
-| Medical Records (L2) | `MedicalController` | `src/features/medical/` | L2 Priority 2 |
-| Safety & Location (L2) | `SafetyController` | `src/features/safety/` | L2 Priority 3 |
-| Reports & Insights (L2) | `ReportsController` | `src/features/reports/` | L2 Priority 4 |
-| Family Finance (L2) | `FinanceController` | `src/features/finance/` | L2 Priority 5 |
-| Advanced Admin (L2) | `AdminController` + `FamilyAdminController` (extended) | `src/features/admin/` | L2 — alongside each module |
+| Document Vault | `DocumentVaultController` | `src/features/vault/` | Build priority 1 |
+| Medical Records | `MedicalController` | `src/features/medical/` | Build priority 2 |
+| Safety & Location | `SafetyController` | `src/features/safety/` | Build priority 3 |
+| Reports & Insights | `ReportsController` | `src/features/reports/` | Build priority 4 |
+| Family Finance | `FinanceController` | `src/features/finance/` | Build priority 5 |
+| Advanced Admin | `AdminController` + `FamilyAdminController` (extended) | `src/features/admin/` | Built alongside each module (AC-6) |
 
 ---
 
@@ -90,9 +93,9 @@ It is not a logic source. Never use this file to make implementation decisions.
 | ProjectOverview.md Section | Primary Source File |
 |---|---|
 | Section 1 — Architecture | `FamilyFirst_L1_TechSpec.docx` |
-| Sections 2–11 — Level 1 Modules | `FamilyFirst_L1_TechSpec.docx` + `FamilyFirst_L1_Codex_DevPlan.docx` |
+| Sections 2–11 — core Modules | `FamilyFirst_L1_TechSpec.docx` + `FamilyFirst_L1_Codex_DevPlan.docx` |
 | Sections 2–11 — React/TypeScript details | `FamilyFirst_Flutter_AI_Studio_DevPlan.docx` (original spec reference — actual implementation is React/TypeScript in `Mobile/`) |
-| Sections 12–17 — Level 2 Modules | `FamilyFirst_Level2_ProductDocument.docx` |
+| Sections 12–17 — Vault/Medical/Safety/Finance/Reports Modules | `FamilyFirst_Level2_ProductDocument.docx` |
 | Sections 12–17 — Finance detail | `FamilyLedger_India_Design_Document.docx` |
 | Section 18 — Roles & Permissions | `FamilyFirst_Level1_ProductDocument.docx` + `FamilyFirst_L1_TechSpec.docx` |
 | Section 19 — DB Standards | `FamilyFirst_L1_TechSpec.docx` |

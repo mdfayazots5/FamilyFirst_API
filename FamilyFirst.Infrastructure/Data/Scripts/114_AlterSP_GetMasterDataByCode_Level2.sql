@@ -29,11 +29,11 @@ GO
 -------------------------------------------------------------------------------------------------------------
 -- Version   Author                     Date           Remarks
 -------------------------------------------------------------------------------------------------------------
--- 1.0       Claude Project AI Engineer 01 Jun 2026    Creation — all FamilyFirst L1 tables
+-- 1.0       Claude Project AI Engineer 01 Jun 2026    Creation — all FamilyFirst core tables
 -- 1.1       Claude Project AI Engineer 01 Jun 2026    All codes route to dedicated tables
 -- 1.2       Claude Project AI Engineer 01 Jun 2026    Removed inline fallback — dedicated tables only
--- 1.3       Claude Project AI Engineer 21 Nov 2026    Added Level 2 codes DocumentCategory, HealthRecordType,
---                                                    SafeZoneType, FinanceCategory (script 114). L1 branches unchanged.
+-- 1.3       Claude Project AI Engineer 21 Nov 2026    Added Vault/Medical/Safety/Finance/Reports codes DocumentCategory, HealthRecordType,
+--                                                    SafeZoneType, FinanceCategory (script 114). core branches unchanged.
 -------------------------------------------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE dbo.uspGetMasterDataByCode
 (
@@ -412,7 +412,7 @@ BEGIN
             WHERE ot.IsDeleted = 0 AND ot.IsPublished = @IsPublished AND ot.Id = @ParsedCode;
     END
 
-    -- DocumentCategory -> tblDocumentCategory (Level 2)
+    -- DocumentCategory -> tblDocumentCategory
     ELSE IF @MasterDataCode = @DocumentCategoryCode
     BEGIN
         IF @Code IS NULL
@@ -427,7 +427,7 @@ BEGIN
             WHERE dc.IsDeleted = 0 AND dc.IsPublished = @IsPublished AND dc.Id = @ParsedCode;
     END
 
-    -- HealthRecordType -> tblHealthRecordType (Level 2)
+    -- HealthRecordType -> tblHealthRecordType
     ELSE IF @MasterDataCode = @HealthRecordTypeCode
     BEGIN
         IF @Code IS NULL
@@ -442,7 +442,7 @@ BEGIN
             WHERE hrt.IsDeleted = 0 AND hrt.IsPublished = @IsPublished AND hrt.Id = @ParsedCode;
     END
 
-    -- SafeZoneType -> tblSafeZoneType (Level 2)
+    -- SafeZoneType -> tblSafeZoneType
     ELSE IF @MasterDataCode = @SafeZoneTypeCode
     BEGIN
         IF @Code IS NULL
@@ -457,7 +457,7 @@ BEGIN
             WHERE szt.IsDeleted = 0 AND szt.IsPublished = @IsPublished AND szt.Id = @ParsedCode;
     END
 
-    -- FinanceCategory -> tblFinanceCategory (Level 2)
+    -- FinanceCategory -> tblFinanceCategory
     ELSE IF @MasterDataCode = @FinanceCategoryCode
     BEGIN
         IF @Code IS NULL

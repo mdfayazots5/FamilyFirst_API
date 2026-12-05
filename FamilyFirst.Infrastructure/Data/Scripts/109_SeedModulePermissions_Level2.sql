@@ -1,6 +1,6 @@
 -- ============================================================
 -- Script  : 109_SeedModulePermissions_Level2.sql
--- Purpose : Seed tblModulePermission for the 5 Level 2 modules —
+-- Purpose : Seed tblModulePermission for the 5 Vault/Medical/Safety/Finance/Reports modules —
 --           which permission types apply to each module.
 --
 -- Admin View (AV=5) is deliberately NOT applicable to VAULT, MEDICAL,

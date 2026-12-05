@@ -123,7 +123,7 @@ Mobile/
 Angular root: none in current workspace.
 Confirmed from repository root inspection (2026-05-30): only `API/`, `Mobile/`, and
 `CLAUDE.md` exist at the top level. No `Angular/` directory or `angular.json` file exists
-in the current codebase. Read the Angular spec when Level 2+ admin panel work begins to
+in the current codebase. Read the Angular spec when Vault/Medical/Safety/Finance/Reports+ admin panel work begins to
 populate this section with implementation details.
 
 Docs root: `API/Docs/Flow/` — ProjectOverview.md, ModuleIndex.md, Rule.txt,
@@ -266,7 +266,7 @@ conflict response at the service layer.
 **→ Full detail in Section 20. This subsection is a summary only.**
 
 Single React web app — all 6 roles — responsive (mobile web + desktop PWA).
-20 phases · Level 1 screens implemented · 103 API endpoints · Demo + Live mode.
+20 phases · core screens implemented · 103 API endpoints · Demo + Live mode.
 
 **State management:** React Context API
 - `AuthContext` (`src/core/auth/AuthContext.tsx`) — global; holds `user` (id, role, name, familyId), `isAuthenticated`, `isAuthReady`. Hook: `useAuth()`.
@@ -298,7 +298,7 @@ Never modify files from a previous phase — only ADD new methods.
 
 ### 1.6 Angular Admin Architecture
 
-**Confirmed not built in current workspace.** Angular admin panel was not part of Level 1
+**Confirmed not built in current workspace.** Angular admin panel was not part of core
 backend phases 01–20. No Angular source files, `Angular/` folder, or `angular.json` file
 exist in the current codebase as of 2026-05-30.
 
@@ -3300,7 +3300,7 @@ Completions with `Status = SubmittedForReview` for the family.
      concurrency (RowVersion) → 409 on conflict.
 
 9. **Level threshold evaluation (Phase 10):** Applied to `TotalCoinsEarned` after every
-   coin award. Thresholds: 0–499 = Level 1, 500–1,499 = Level 2, 1,500–2,999 = Level 3,
+   coin award. Thresholds: 0–499 = core, 500–1,499 = Vault/Medical/Safety/Finance/Reports, 1,500–2,999 = Level 3,
    3,000–4,999 = Level 4, 5,000+ = Level 5.
 
 10. **Pillar score on approval (Phase 10):** If `TaskItem.PillarTag` is set, the matching
@@ -6071,11 +6071,11 @@ Trigger       : WeeklyDigestWorker fires Sunday 19:00 UTC
 
 ---
 
-## 12. Level 2 — Document Vault
+## 12. Document Vault
 
 ### 12.1 Module Purpose
 
-**Level 2 — Build Priority 1. Available from Basic plan upward.**
+**Build Priority 1. Available from Basic plan upward.**
 
 Secure, centralised storage for every important family document — medical records, legal
 papers, identity documents, school records, financial papers, insurance policies — with
@@ -6085,15 +6085,15 @@ offline access. The Emergency Folder is always accessible without login or inter
 **Source confirmed:** `FamilyFirst_Level2_ProductDocument.docx` (read 2026-05-29)
 
 - Controller: `DocumentVaultController`
-- React feature folder: `src/features/vault/` (to be created in Level 2 Phase)
+- React feature folder: `src/features/vault/` (to be created in build phase)
 - Screen prefix: `DV-`
 - SuperAdmin cannot view individual family documents — platform admin access is
   absolutely excluded from family document content. (Note: DV-01 Vault Home lists
   Super Admin as accessible — this is for aggregate/structural view only, not document
   content. Individual document access is prohibited absolutely.)
-- Build priority: Level 2 Priority 1 — ship before Medical Records, Safety, Finance, Reports.
+- Build priority: Vault/Medical/Safety/Finance/Reports Priority 1 — ship before Medical Records, Safety, Finance, Reports.
 
-**API endpoint paths confirmed by convention** — paths follow `/api/families/{familyId}/vault/...`, consistent with the Level 1 architecture standard and derived from DV screen definitions. No Level 2 tech spec exists yet; confirm against it when available.
+**API endpoint paths confirmed by convention** — paths follow `/api/families/{familyId}/vault/...`, consistent with the core architecture standard and derived from DV screen definitions. No Vault/Medical/Safety/Finance/Reports tech spec exists yet; confirm against it when available.
 
 ---
 
@@ -6300,7 +6300,7 @@ Documents expiring within the next 90 days, sorted by urgency (soonest first).
 
 ### 12.3 DB Tables
 
-**DB schema designed from business rules + architecture standards.** No Level 2 tech spec exists; confirm column names/types against it when available. Categories are stored as INT enum — no separate `VaultFolders` table (8 categories are fixed constants, not admin-configurable data). Tags stored as JSON column in `VaultDocuments` — no separate tags table.
+**DB schema designed from business rules + architecture standards.** No Vault/Medical/Safety/Finance/Reports tech spec exists; confirm column names/types against it when available. Categories are stored as INT enum — no separate `VaultFolders` table (8 categories are fixed constants, not admin-configurable data). Tags stored as JSON column in `VaultDocuments` — no separate tags table.
 
 **Tables:**
 
@@ -6579,12 +6579,12 @@ Trigger       : Background worker evaluates document expiry dates
 - Time targets: 2s to orient on DV-01; 5s to find any category; 60s camera upload; 30s file upload.
 - Demo mode: must show a populated document list with at least one document per category.
 
-**Confirmed by architecture convention (Level 2 follows Level 1 React/TypeScript pattern):**
+**Confirmed by architecture convention (Vault/Medical/Safety/Finance/Reports follows core React/TypeScript pattern):**
 - State management: `VaultProvider` (React Context) + `useVault()` hook in `src/features/vault/providers/`
-- Repository: `VaultRepository.ts` — single file with `AppConfig.isDemo` inline split (same as Level 1 repositories)
+- Repository: `VaultRepository.ts` — single file with `AppConfig.isDemo` inline split (same as core repositories)
 - P8: `getDocumentCategories()` is GetMasters-backed for live mode; demo uses seeded DocumentCategory master data.
 - Feature folder structure: `src/features/vault/screens/`, `/widgets/`, `/providers/`, `/repositories/`
-- All API calls through `apiClient.ts` (Axios) — same interceptor chain as Level 1 features
+- All API calls through `apiClient.ts` (Axios) — same interceptor chain as core features
 
 **Route names confirmed from `AppRouter.tsx` (code inspection 2026-05-30):**
 - `/vault` → `VaultHomeScreen` (DV-01)
@@ -6644,11 +6644,11 @@ validate the token. Public share contents stay outside the emergency store.
 
 ---
 
-## 13. Level 2 — Medical & Health Records
+## 13. Medical & Health Records
 
 ### 13.1 Module Purpose
 
-**Level 2 — Build Priority 2. Plan gating: Family plan and above.**
+**Build Priority 2. Plan gating: Family plan and above.**
 
 Per-member digital health profile — blood type, allergies, vaccinations, prescriptions,
 hospital visits — always accessible, always up to date. The Medical Emergency Card can
@@ -6658,12 +6658,12 @@ connection.
 **Source confirmed:** `FamilyFirst_Level2_ProductDocument.docx` (read 2026-05-29)
 
 - Controller: `MedicalController`
-- React feature folder: `src/features/medical/` (to be created in Level 2 Phase)
+- React feature folder: `src/features/medical/` (to be created in build phase)
 - Screen prefix: `MR-`
 - SuperAdmin: **ZERO access** to individual family medical records. Absolute.
-- Build priority: Level 2 Priority 2 — after Document Vault, before Safety and Finance.
+- Build priority: Vault/Medical/Safety/Finance/Reports Priority 2 — after Document Vault, before Safety and Finance.
 
-**API endpoint paths confirmed by convention** — paths follow `/api/families/{familyId}/health-profiles/...`, consistent with the Level 1 architecture standard and MR screen definitions. No Level 2 tech spec exists yet; confirm against it when available.
+**API endpoint paths confirmed by convention** — paths follow `/api/families/{familyId}/health-profiles/...`, consistent with the core architecture standard and MR screen definitions. No Vault/Medical/Safety/Finance/Reports tech spec exists yet; confirm against it when available.
 
 ---
 
@@ -6893,7 +6893,7 @@ Standard pagination (`page`, `pageSize`). Query filters: `fromDate (DateTime?)`,
 
 ### 13.3 DB Tables
 
-**DB schema designed from business rules + architecture standards.** No Level 2 tech spec exists; confirm column names/types against it when available. `MedicationReminders` resolved: no separate table — recurring medications create `CalendarEvents` rows (`EventType = MedicineReminder`) as documented in business rule 6 and Flow 2. Height/Weight stored in a dedicated `HeightWeightRecords` table (date-stamped series, not a JSON column).
+**DB schema designed from business rules + architecture standards.** No Vault/Medical/Safety/Finance/Reports tech spec exists; confirm column names/types against it when available. `MedicationReminders` resolved: no separate table — recurring medications create `CalendarEvents` rows (`EventType = MedicineReminder`) as documented in business rule 6 and Flow 2. Height/Weight stored in a dedicated `HeightWeightRecords` table (date-stamped series, not a JSON column).
 
 ---
 
@@ -7201,7 +7201,7 @@ Trigger       : Background worker evaluates vaccination due dates daily
 | MR-07 | Health Timeline | Parent |
 
 **Confirmed UX behavior:**
-- React feature folder: `src/features/medical/` (to be created in Level 2 Phase)
+- React feature folder: `src/features/medical/` (to be created in build phase)
 - Screen prefix: `MR-`
 - MR-02 Health Summary Card always visible at top — most critical info first.
 - Allergy field shown with amber warning wherever it appears.
@@ -7210,9 +7210,9 @@ Trigger       : Background worker evaluates vaccination due dates daily
 - MR-05 Emergency Card: generated in under 1 second. Shareable in under 5 seconds.
 - Demo mode: must show a populated health profile with at least blood group and one allergy.
 
-**Confirmed by architecture convention (Level 2 follows Level 1 React/TypeScript pattern):**
+**Confirmed by architecture convention (Vault/Medical/Safety/Finance/Reports follows core React/TypeScript pattern):**
 - State management: `MedicalProvider` (React Context) + `useMedical()` hook in `src/features/medical/providers/`
-- Repository: `MedicalRepository.ts` — single file with `AppConfig.isDemo` inline split (same as Level 1 pattern)
+- Repository: `MedicalRepository.ts` — single file with `AppConfig.isDemo` inline split (same as core pattern)
 - P8: `getHealthRecordTypes()` is GetMasters-backed; blood-group, allergy-category, and chronic-condition UI constants are repository-owned [VERIFY].
 - Feature folder structure: `src/features/medical/screens/`, `/widgets/`, `/providers/`, `/repositories/`
 - Route names confirmed from `AppRouter.tsx` (code inspection 2026-05-30):
@@ -7224,7 +7224,7 @@ Trigger       : Background worker evaluates vaccination due dates daily
   - `/medical/emergency-card/:token` → `EmergencyCardPublicRoute` — public route, no auth required, outside `medicalRecords` feature gate
 
 **Confirmed by architecture convention:**
-- Offline cache strategy: `localStorage` + `CacheService.ts` (same as Level 1 pattern). Emergency card pre-downloaded on profile load — cached for offline use (confirmed: Section 13.8).
+- Offline cache strategy: `localStorage` + `CacheService.ts` (same as core pattern). Emergency card pre-downloaded on profile load — cached for offline use (confirmed: Section 13.8).
 - PDF/print: `window.print()` with print-optimised CSS — no additional library needed (confirmed: Section 13.8).
 - QR code: `qrcode.react` — already in `Mobile/package.json` (confirmed).
 
@@ -7293,11 +7293,11 @@ Authorization and missing-resource responses clear the saved card instead of usi
 
 ---
 
-## 14. Level 2 — Safety, Location & Emergency
+## 14. Safety, Location & Emergency
 
 ### 14.1 Module Purpose
 
-**Level 2 — Build Priority 3. Plan gating: Family plan and above.**
+**Build Priority 3. Plan gating: Family plan and above.**
 
 Child safety through smart location awareness — configured safe zones with
 arrival/departure/late alerts, battery-balanced 15-minute location updates, and a
@@ -7307,7 +7307,7 @@ silent mode. Designed as a quiet guardian, not a surveillance system.
 **Source confirmed:** `FamilyFirst_Level2_ProductDocument.docx` (read 2026-05-29)
 
 - Controller: `SafetyController`
-- React feature folder: `src/features/safety/` (to be created in Level 2 Phase)
+- React feature folder: `src/features/safety/` (to be created in build phase)
 - Screen prefix: `SL-`
 - SuperAdmin: **ZERO visibility** into any family's location data. Absolute.
 - Child receives SOS-only interface — not a live tracking panel.
@@ -7316,7 +7316,7 @@ silent mode. Designed as a quiet guardian, not a surveillance system.
 - Data retention: **30 days.** Location history older than 30 days auto-purged.
 - Data residency: India-located servers. DPDP Act 2023 compliant.
 
-**API endpoint paths confirmed by convention** — paths follow `/api/families/{familyId}/safety/...`, consistent with the Level 1 architecture standard and SL screen definitions. No Level 2 tech spec exists yet; confirm against it when available.
+**API endpoint paths confirmed by convention** — paths follow `/api/families/{familyId}/safety/...`, consistent with the core architecture standard and SL screen definitions. No Vault/Medical/Safety/Finance/Reports tech spec exists yet; confirm against it when available.
 
 ---
 
@@ -7577,7 +7577,7 @@ Standard pagination (`page`, `pageSize`). Query filters: `fromDate (DateTime?)`,
 
 ### 14.3 DB Tables
 
-**DB schema designed from business rules + architecture standards.** No Level 2 tech spec exists; confirm column names/types when available.
+**DB schema designed from business rules + architecture standards.** No Vault/Medical/Safety/Finance/Reports tech spec exists; confirm column names/types when available.
 
 ---
 
@@ -7787,7 +7787,7 @@ No permanent location archive — enforced by DPDP Act 2023 requirement.
   403, which revealed that the profile existed).
 - **Known gap `[VERIFY]`:** no endpoint lets an adult set `ConsentGiven`. `UpdateSettingsAsync` (FamilyAdmin) only sets
   `SharingEnabled` and refuses adults without consent, so adults cannot currently enable sharing. An adult
-  opt-in flow is needed; check the L2 product document.
+  opt-in flow is needed; check the Vault/Medical/Safety/Finance/Reports product document.
 
 ---
 
@@ -7883,7 +7883,7 @@ Trigger       : Parent confirms child is safe after SOS
 | SL-08 | Location Settings | FamilyAdmin |
 
 **Confirmed UX behavior:**
-- React feature folder: `src/features/safety/` (to be created in Level 2 Phase)
+- React feature folder: `src/features/safety/` (to be created in build phase)
 - Screen prefix: `SL-`
 - SL-02 map: member avatars as pins, safe zone colored circle overlays (Home=green, School=blue, Tuition=purple, Other=grey). Tap pin: name, location, timestamp, battery.
 - Battery warning: pin shows battery icon when child device <15%.
@@ -7893,7 +7893,7 @@ Trigger       : Parent confirms child is safe after SOS
 - Child home screen: small "Family can see my location" badge.
 - Demo mode: must show a populated map with at least one member location and one safe zone.
 
-**Confirmed by architecture convention (Level 2 follows Level 1 React/TypeScript pattern):**
+**Confirmed by architecture convention (Vault/Medical/Safety/Finance/Reports follows core React/TypeScript pattern):**
 - State management: `SafetyProvider` (React Context) + `useSafety()` hook in `src/features/safety/providers/`
 - Repository: `SafetyRepository.ts` — single file with `AppConfig.isDemo` inline split
 - P8: `getSafeZoneTypes()` is GetMasters-backed; alert filter constants are repository-owned [VERIFY].
@@ -7926,18 +7926,18 @@ Trigger       : Parent confirms child is safe after SOS
 | `INotificationService` (Section 10) | Push delivery | Zone alerts (informational), late alerts (elevated), SOS (urgent) |
 | `NotificationPreferences` (Section 10) | Quiet-hours config | Informational zone alerts respect quiet hours; SOS bypasses |
 | Medical Emergency Contact (Section 13) | Emergency contact phone | SOS push also goes to emergency contact |
-| Background location (React/PWA — Geolocation API) | Passive 15-min GPS + geofence | Client-side location updates; zone boundary detection — Level 2 Phase |
+| Background location (React/PWA — Geolocation API) | Passive 15-min GPS + geofence | Client-side location updates; zone boundary detection — build phase |
 | Google Places API (Geocoding API) | Reverse geocoding | Convert GPS coords to `LocationName` string stored in `LocationHistory`. Called server-side on each `POST /safety/location` before storing the record. |
 | Module visibility config (Section 11) | `Safety` module flag | FamilyModuleVisibilityFilter can disable module per family |
 | `SafetyWorker` (dedicated background service) | Late alert evaluation + 30-day data purge | Two jobs: (1) Every minute — checks `SafeZones.LateAlertTime` against current UTC; creates `LocationAlerts (Type=LateAlert)` for members not yet arrived. (2) Daily — purges `LocationHistory` rows older than 30 days (`DPDP Act 2023`). Follows Phase 16 worker pattern. |
 
 ---
 
-## 15. Level 2 — Family Finance & SMS Ledger
+## 15. Family Finance & SMS Ledger
 
 ### 15.1 Module Purpose
 
-**Level 2 — Build Priority 5. Plan gating: Premium plan only.**
+**Build Priority 5. Plan gating: Premium plan only.**
 
 SMS-based family financial visibility — transaction capture from bank SMS, smart
 categorisation (14 Indian-context categories), commitment detection, budget tracking,
@@ -7948,13 +7948,13 @@ other adult sees only what their privacy tier permits.
 **Source confirmed:** `FamilyFirst_Level2_ProductDocument.docx` (read 2026-05-29)
 
 - Controller: `FinanceController`
-- React feature folder: `src/features/finance/` (to be created in Level 2 Phase)
+- React feature folder: `src/features/finance/` (to be created in build phase)
 - Screen prefix: `FF-`
 - **Adult consent is mandatory before any SMS data is read.** Non-negotiable.
   Privacy tier is configurable per member but cannot be set below documented minimums.
-- Build priority: Level 2 Priority 5 — built last, after all other Level 2 modules.
+- Build priority: Vault/Medical/Safety/Finance/Reports Priority 5 — built last, after all other Vault/Medical/Safety/Finance/Reports modules.
 
-**API endpoint paths confirmed by convention** — paths follow `/api/families/{familyId}/finance/...`, consistent with the Level 1 architecture standard and FF screen definitions. No Level 2 tech spec exists yet; confirm against it when available.
+**API endpoint paths confirmed by convention** — paths follow `/api/families/{familyId}/finance/...`, consistent with the core architecture standard and FF screen definitions. No Vault/Medical/Safety/Finance/Reports tech spec exists yet; confirm against it when available.
 
 ---
 
@@ -8234,7 +8234,7 @@ Each: commitment name, amount, due date, status (upcoming / missed / paid).
 
 ### 15.3 DB Tables
 
-**DB schema designed from business rules + architecture standards.** No Level 2 tech spec exists; confirm column names/types when available.
+**DB schema designed from business rules + architecture standards.** No Vault/Medical/Safety/Finance/Reports tech spec exists; confirm column names/types when available.
 
 ---
 
@@ -8543,7 +8543,7 @@ Trigger       : Adult member texts STOP to FamilyLedger number
 | FF-09 | Commitments Tracker | Family CFO |
 
 **Confirmed UX behavior:**
-- React feature folder: `src/features/finance/` (to be created in Level 2 Phase)
+- React feature folder: `src/features/finance/` (to be created in build phase)
 - Screen prefix: `FF-`
 - FF-01 Family Health Score: visual gauge (Green/Amber/Red) rendered via SVG or `recharts` (already in `package.json`). Loads under 2 seconds.
 - FF-01 Member cards: horizontal scroll, privacy-tier filtered per member.
@@ -8631,45 +8631,40 @@ These items are required for full Finance module functionality but depend on ext
 integrations or scheduled background infrastructure. They are intentionally deferred and
 tracked here — not forgotten.
 
-| # | Item | Reason Deferred | Priority |
-|---|---|---|---|
-| 1 | FamilyLedger Android SDK — SMS capture | Third-party SDK integration; separate companion app | HIGH |
-| 2 | WhatsApp Business API — question message dispatch | Requires WhatsApp Business account approval + provider setup | HIGH |
-| 3 | NLP/regex SMS parser + `POST /finance/transactions` ingest endpoint | Blocked on FamilyLedger SDK (item 1) | HIGH |
-| 4 | Monthly consent reminder SMS scheduler | Background worker reading `FinanceConsents.LastReminderSentAt` | MEDIUM |
-| 5 | 30-day grace hard-purge worker for opted-out transaction rows | Scheduled job; soft-delete on opt-out already implemented | LOW |
+Tracked in the Tracker: FamilyLedger Android SDK → FF-067 · WhatsApp Business API → FF-068 · SMS parser + `POST /finance/transactions` ingest → FF-069 ·
+monthly consent reminder worker → FF-062 · 30-day grace hard-purge worker → FF-063.
 
 **Note on item 3:** The internal `POST /finance/transactions` ingest endpoint (called by the FamilyLedger SDK to submit parsed transactions) does not yet exist in `FinanceController`. It is separate from the CFO-facing transaction list endpoint. It will be built as part of the FamilyLedger SDK integration sprint.
 
 ---
 
-## 16. Level 2 — Reports & Insights
+## 16. Reports & Insights
 
 ### 16.1 Module Purpose
 
-**Level 2 — Build Priority 4. Plan gating: Family plan and above.**
+**Build Priority 4. Plan gating: Family plan and above.**
 
-*Decision basis: Level 2 Reports includes health reminders (Medical Records = Family plan) and document expiry (Document Vault = Basic). Finance section is gracefully omitted for non-Premium families. Family plan gives a meaningful full report; Basic gives document-only sections. Family plan chosen as minimum for full Level 2 Reports value.*
+*Decision basis: Reports includes health reminders (Medical Records = Family plan) and document expiry (Document Vault = Basic). Finance section is gracefully omitted for non-Premium families. Family plan gives a meaningful full report; Basic gives document-only sections. Family plan chosen as minimum for full Reports value.*
 
 Automated weekly and monthly intelligence across every FamilyFirst module — transforming
 raw data into beautiful, magazine-quality, narrative reports. Reports are only valuable
-when enough data exists to surface patterns; Level 1 generates the data, Level 2 turns
+when enough data exists to surface patterns; core generates the data, Vault/Medical/Safety/Finance/Reports turns
 it into intelligence.
 
 **Source confirmed:** `FamilyFirst_Level2_ProductDocument.docx` (read 2026-05-29)
 
-**Level 1 foundation:** Phase 18 (documented in Section 11) implemented basic aggregate
+**core foundation:** Phase 18 (documented in Section 11) implemented basic aggregate
 report endpoints (`weekly-digest`, `child-weekly`, `attendance-summary`).
-Level 2 extends this with monthly reports, finance/health/document integration, narrative
+Vault/Medical/Safety/Finance/Reports extends this with monthly reports, finance/health/document integration, narrative
 language, magazine-quality rendering, PDF export, shareable images, and a 12-month archive.
 
 - Controller: `ReportsController` (extended from Phase 18)
-- React feature folder: `src/features/reports/` (to be created in Level 2 Phase)
+- React feature folder: `src/features/reports/` (to be created in build phase)
 - Screen prefix: `RP-`
 - Primary users: Parent (weekly/monthly digest), FamilyAdmin (family summary),
   Child (personal score history), Elder (simplified update), Family CFO (finance report).
 
-**API endpoint paths confirmed by convention** — paths follow `/api/families/{familyId}/reports/...`, extending the Phase 18 foundation. No Level 2 tech spec exists yet; confirm against it when available.
+**API endpoint paths confirmed by convention** — paths follow `/api/families/{familyId}/reports/...`, extending the Phase 18 foundation. No Vault/Medical/Safety/Finance/Reports tech spec exists yet; confirm against it when available.
 
 ---
 
@@ -8679,12 +8674,12 @@ language, magazine-quality rendering, PDF export, shareable images, and a 12-mon
 
 #### GET /api/families/{familyId}/reports/weekly-digest [extended from Phase 18]
 
-*(Phase 18 foundation — Section 11. Level 2 enriches the response with health, document,
+*(Phase 18 foundation — Section 11. Vault/Medical/Safety/Finance/Reports enriches the response with health, document,
 and finance data when those modules are enabled.)*
 
-**Level 2 additions to `WeeklyDigestDto`** (confirmed from RP-02 screen):
+**Vault/Medical/Safety/Finance/Reports additions to `WeeklyDigestDto`** (confirmed from RP-02 screen):
 
-| Section | Content Added in Level 2 |
+| Section | Content Added in Vault/Medical/Safety/Finance/Reports |
 |---|---|
 | Health & Documents | Medications due for renewal; vaccinations overdue; documents expiring in next 30 days |
 | Finance Snapshot | Week total spend; top 2 categories; any alerts triggered — one sentence (shown only when Finance module enabled) |
@@ -8834,9 +8829,9 @@ Delivered in monthly report and visible on health profile screens (MR-02).
 
 #### GET /api/families/{familyId}/children/{childId}/reports/attendance-summary [from Phase 18]
 
-*(Phase 18 foundation — Section 11. Level 2 adds PDF export and parent-teacher meeting format.)*
+*(Phase 18 foundation — Section 11. Vault/Medical/Safety/Finance/Reports adds PDF export and parent-teacher meeting format.)*
 
-**Level 2 addition:** Exportable for parent-teacher meetings.
+**Vault/Medical/Safety/Finance/Reports addition:** Exportable for parent-teacher meetings.
 
 ---
 
@@ -8873,9 +8868,9 @@ Delivered in monthly report and visible on health profile screens (MR-02).
 
 ### 16.3 DB Tables
 
-**Report content is aggregated from existing module tables at query time** (confirmed from Level 1 Phase 18 — no dedicated report storage for on-demand reports). Level 2 introduces two storage tables for archive and export tracking.
+**Report content is aggregated from existing module tables at query time** (confirmed from core Phase 18 — no dedicated report storage for on-demand reports). Vault/Medical/Safety/Finance/Reports introduces two storage tables for archive and export tracking.
 
-**Level 2 additions (designed from business rules):**
+**Vault/Medical/Safety/Finance/Reports additions (designed from business rules):**
 
 #### `WeeklyDigestArchive` (12-month weekly digest storage)
 
@@ -9036,7 +9031,7 @@ plus the current month in progress.
     is not registered). This covers the weekly digest, child weekly, attendance summary, monthly family, child
     monthly, document-expiry, health-reminder and archive reports, plus export.
     - **Fix:** the child weekly, attendance summary and child monthly reports were Parent-only before R3, which shut
-      FamilyAdmin out against §18.3 ("Level 2 Reports: FA ✓, P ✓").
+      FamilyAdmin out against §18.3 ("Reports: FA ✓, P ✓").
 
 ---
 
@@ -9078,7 +9073,7 @@ Trigger       : Parent taps RP-04 from Reports Home on 3rd of the month
 Trigger       : Parent taps Export on RP-03 Monthly Family Report
 → API call    : POST /families/{familyId}/reports/export
                 { ReportType: "Monthly", Period: "2026-04", Format: "PDF" }
-→ Processing  : Report rendered as PDF — **synchronous** (target < 5 seconds for Level 2 MVP). PDF generated server-side using **QuestPDF** (.NET 8 managed library — no native dependencies, no headless browser required), stored in S3 with 15-minute pre-signed URL. INSERT ReportExports (Status=Ready, DownloadUrl, ExpiresAtUtc).
+→ Processing  : Report rendered as PDF — **synchronous** (target < 5 seconds for Vault/Medical/Safety/Finance/Reports MVP). PDF generated server-side using **QuestPDF** (.NET 8 managed library — no native dependencies, no headless browser required), stored in S3 with 15-minute pre-signed URL. INSERT ReportExports (Status=Ready, DownloadUrl, ExpiresAtUtc).
 → Response    : 201 ApiResponse<ReportExportDto> — { DownloadUrl, ExpiresAtUtc, Format }
 → Side effect : PDF shareable via device share sheet.
                 Useful for parent-teacher meetings (Attendance Summary).
@@ -9111,7 +9106,7 @@ Trigger       : WeeklyDigestWorker runs — finds VaultDocuments with ExpiryDate
 | RP-08 | Report Export / Share | Parent, FamilyAdmin |
 
 **Confirmed UX behavior:**
-- React feature folder: `src/features/reports/` — **already exists in Level 1** (`src/features/reports/` with `ReportsProvider.tsx`, `ReportsRepository.ts`, Level 1 screens). Level 2 extends this folder.
+- React feature folder: `src/features/reports/` — **already exists in core** (`src/features/reports/` with `ReportsProvider.tsx`, `ReportsRepository.ts`, core screens). Vault/Medical/Safety/Finance/Reports extends this folder.
 - Screen prefix: `RP-`
 - RP-02: Magazine layout, warm illustrations, no tables, no heavy data. 2-minute read target. One-tap to share as image.
 - RP-02 Children's Highlights: per child — attendance rate, task rate, best moment, one area to watch (lowest pillar score). Visual, not tabular.
@@ -9121,18 +9116,18 @@ Trigger       : WeeklyDigestWorker runs — finds VaultDocuments with ExpiryDate
 - Demo mode: must show a fully populated weekly digest with all sections visible.
   First-week state: "Your first week report is ready. It will get richer as FamilyFirst learns your family."
 
-**Confirmed by architecture convention + Level 1 existing implementation:**
-- State management: `ReportsProvider` (React Context) — **already exists** in `src/features/reports/providers/ReportsProvider.tsx` (Level 1). Extended for Level 2 report types.
-- Repository: `ReportsRepository.ts` — **already exists** (Level 1). Extended with new methods for Level 2 endpoints.
+**Confirmed by architecture convention + core existing implementation:**
+- State management: `ReportsProvider` (React Context) — **already exists** in `src/features/reports/providers/ReportsProvider.tsx`. Extended for Vault/Medical/Safety/Finance/Reports report types.
+- Repository: `ReportsRepository.ts` — **already exists**. Extended with new methods for Vault/Medical/Safety/Finance/Reports endpoints.
 - P8: child-picker data uses `getChildren()` / `GetMasters('ChildProfile')`; report demo IDs are separate from hardcoded `c1/c2` literals.
-- Charts: `recharts` (already in `package.json`) — `RadarChart` for pillar scores (used in Level 1), `LineChart` for 6-month trend, heatmap custom grid for attendance.
+- Charts: `recharts` (already in `package.json`) — `RadarChart` for pillar scores (used in core), `LineChart` for 6-month trend, heatmap custom grid for attendance.
 - PDF export: **Server-side generation** (HTML-to-PDF on backend → S3 download URL). React app calls `POST /reports/export` → receives `DownloadUrl` → triggers browser download. No client-side PDF library needed.
-- Offline cache: `localStorage` + `CacheService` (Level 1 pattern) — weekly digest cached for offline reading after first load.
-- Route paths — **Level 1 confirmed from `AppRouter.tsx`** (code inspection 2026-05-30):
+- Offline cache: `localStorage` + `CacheService` (core pattern) — weekly digest cached for offline reading after first load.
+- Route paths — **core confirmed from `AppRouter.tsx`** (code inspection 2026-05-30):
   - `/reports` → `ScoresReportsScreen.tsx` (RP-01)
   - `/reports/weekly` → `WeeklyDigestScreen.tsx` (RP-02)
-  - `/reports/attendance` → `AttendanceSummaryScreen.tsx` (Level 1 attendance summary, child-specific via query param)
-- Route paths — **Level 2 expected** (to be confirmed when Level 2 React DevPlan is built):
+  - `/reports/attendance` → `AttendanceSummaryScreen.tsx` (core attendance summary, child-specific via query param)
+- Route paths — **Vault/Medical/Safety/Finance/Reports expected** (to be confirmed when Vault/Medical/Safety/Finance/Reports React DevPlan is built):
   - `/reports/monthly` (RP-03 Monthly Family Report)
   - `/reports/child/:childId` (RP-04 Child Monthly Summary)
   - `/reports/finance` (RP-05 Finance Report)
@@ -9145,7 +9140,7 @@ Trigger       : WeeklyDigestWorker runs — finds VaultDocuments with ExpiryDate
 
 | Dependency | What is needed | Why |
 |---|---|---|
-| All Level 1 module tables (Sections 5–11) | AttendanceRecords, TaskCompletions, TeacherFeedback, CoinTransactions, CalendarEvents | Core data sources for weekly and monthly reports |
+| All core module tables (Sections 5–11) | AttendanceRecords, TaskCompletions, TeacherFeedback, CoinTransactions, CalendarEvents | Core data sources for weekly and monthly reports |
 | `ChildPillarScoreHistory` (Section 16, script 060) | Monthly pillar snapshots per child | 3-month radar chart evolution in RP-04 Child Monthly Summary |
 | Document Vault (Section 12) | VaultDocuments with ExpiryDate | Document expiry report and weekly digest section |
 | Medical Records (Section 13) | Vaccinations, Prescriptions, HealthProfiles | Health reminder summary and digest section |
@@ -9174,19 +9169,15 @@ Trigger       : WeeklyDigestWorker runs — finds VaultDocuments with ExpiryDate
 - **Known LOW:** the 201 `Location` header points at `/reports/exports`, which has no GET route. The status code is
   kept to avoid changing the mobile contract.
 
-| # | Item | Status | Priority |
-|---|---|---|---|
-| 1 | P10B Advanced admin configs (AC-03, AC-05, AC-07, Escalation, AC-09 module adoption) | **Deferred past P13** (founder decision 2026-11-21) | MEDIUM |
-| 2 | P10C Finance consent-reminder + 30-day hard-purge workers | **Deferred past P13** | MEDIUM |
-| 3 | P10D Admin SupportTickets + Content Manager backend | **Deferred past P13**. Live screens show an empty state | LOW |
+Tracked in the Tracker: P10B advanced admin configs → FF-049 to FF-053 · P10C finance workers → FF-062, FF-063 · P10D SupportTickets / Content Manager decision → FF-064 · monthly report finance snapshot → FF-090.
 
 ---
 
-## 17. Level 2 — Advanced Admin Configuration
+## 17. Advanced Admin Configuration
 
 ### 17.1 Module Purpose
 
-**Level 2 — Build Priority 6: Alongside each module (not a separate workstream).**
+**Build Priority 6: Alongside each module (not a separate workstream).**
 Each AC screen ships with the module it configures.
 
 Deep control panel for FamilyAdmin and SuperAdmin — storage backend selection,
@@ -9196,11 +9187,11 @@ and escalation paths.
 
 **Source confirmed:** `FamilyFirst_Level2_ProductDocument.docx` (read 2026-05-29)
 
-- No dedicated `AdvancedAdminController` exists in the current API codebase. Level 2 admin
+- No dedicated `AdvancedAdminController` exists in the current API codebase. Vault/Medical/Safety/Finance/Reports admin
   configuration currently extends the existing `AdminController` (Phase 19) and
   `FamilyAdminController` (Phase 20), plus the underlying module controllers they configure.
   **Source confirmed:** `API/FamilyFirst.API/Controllers/v1/AdminController.cs` (read 2026-05-30)
-- React feature folder: `src/features/admin/` (Level 1 admin folder extended in Level 2 Phase)
+- React feature folder: `src/features/admin/` (core admin folder extended in build phase)
 - Screen prefix: `AC-`
 - Primary users: SuperAdmin (platform-wide), FamilyAdmin (family-specific).
 
@@ -9209,7 +9200,7 @@ under `/api/admin`. Family-scoped admin routes currently live under
 `/api/families/{familyId}/admin` via `FamilyAdminController`, but only the following
 endpoints are implemented in the current codebase: `GET /panel`, `GET|PUT /module-visibility`,
 `GET /notification-rules`, `PUT /notification-rules/{ruleId}`, `GET|POST|DELETE /attendance-statuses`.
-The product doc defines additional Level 2 config areas and screens, but those exact REST
+The product doc defines additional Vault/Medical/Safety/Finance/Reports config areas and screens, but those exact REST
 paths are not implemented as dedicated endpoints in the current API codebase.
 
 ---
@@ -9267,7 +9258,7 @@ The Storage `PUT` saves the settings and writes `StorageConfigUpdated` in one da
 **Spec target route:** `GET + PUT /api/families/{familyId}/admin/document-categories`
 
 **Implementation status:** NOT YET IMPLEMENTED. No dedicated `document-categories` endpoint
-exists in `FamilyAdminController.cs`. Confirmed from source inspection (2026-05-30). Pending Level 2 build phase.
+exists in `FamilyAdminController.cs`. Confirmed from source inspection (2026-05-30). Pending Vault/Medical/Safety/Finance/Reports build phase.
 
 | Setting | Notes |
 |---|---|
@@ -9328,7 +9319,7 @@ exists in `FamilyAdminController.cs`. Confirmed from source inspection (2026-05-
 | Alert | Configurable Threshold | Default |
 |---|---|---|
 | Finance: large transaction | Amount above which transaction surfaces to CFO | Rs. 5,000 |
-| Location: late arrival tolerance | Minutes past LateAlertTime before alert fires | NOT SPECIFIED in product document. Default confirmed when Level 2 SafeZone tables are designed (no SQL scripts or entity exist in current codebase). |
+| Location: late arrival tolerance | Minutes past LateAlertTime before alert fires | NOT SPECIFIED in product document. Default confirmed when Vault/Medical/Safety/Finance/Reports SafeZone tables are designed (no SQL scripts or entity exist in current codebase). |
 | Document expiry lead times | Per category — days before expiry to start reminders | See Section 12.4 |
 
 ---
@@ -9367,14 +9358,14 @@ exists in `FamilyAdminController.cs`. Confirmed from source inspection (2026-05-
 **Spec target route:** `GET + PUT /api/families/{familyId}/admin/report-config`
 
 **Implementation status:** NOT YET IMPLEMENTED. No dedicated `report-config` endpoint exists
-in `FamilyAdminController.cs`. Confirmed from source inspection (2026-05-30). Pending Level 2 build phase.
+in `FamilyAdminController.cs`. Confirmed from source inspection (2026-05-30). Pending Vault/Medical/Safety/Finance/Reports build phase.
 
 | Setting | Notes |
 |---|---|
 | Weekly digest day/time | Default: Sunday 7 PM |
 | Monthly report cut-off date | Default: 1st of month |
 | Modules included in digest | Toggle per-module inclusion |
-| Auto-share to WhatsApp | Opt-in — WhatsApp Business API required (Level 2b) |
+| Auto-share to WhatsApp | Opt-in — WhatsApp Business API required (future phase) |
 
 ---
 
@@ -9400,7 +9391,7 @@ If a family has no vault settings row, `GET` returns the default login requireme
 **Spec target route:** `GET + PUT /api/families/{familyId}/admin/escalation-config`
 
 **Implementation status:** NOT YET IMPLEMENTED. No dedicated `escalation-config` endpoint exists
-in `FamilyAdminController.cs`. Confirmed from source inspection (2026-05-30). Pending Level 2 build phase.
+in `FamilyAdminController.cs`. Confirmed from source inspection (2026-05-30). Pending Vault/Medical/Safety/Finance/Reports build phase.
 
 | Setting | Notes |
 |---|---|
@@ -9451,7 +9442,7 @@ in `FamilyAdminController.cs`. Confirmed from source inspection (2026-05-30). Pe
   - new family-specific config rows are inserted when no override exists
   - audit log action `ModuleVisibilityUpdated` is written when an existing row is changed
 
-Already documented in Section 11. Level 2 adds toggles for all Level 2 modules
+Already documented in Section 11. Vault/Medical/Safety/Finance/Reports adds toggles for all Vault/Medical/Safety/Finance/Reports modules
 (DocumentVault, MedicalRecords, Safety, Finance, Reports) per role.
 
 ---
@@ -9485,7 +9476,7 @@ family documents, medical, location, or financial data through this route.
 
 ---
 
-#### SuperAdmin Notification Campaign Manager Level 2 [AC-09]
+#### SuperAdmin Notification Campaign Manager Vault/Medical/Safety/Finance/Reports [AC-09]
 
 **Implemented route in current codebase:** `POST /api/admin/notifications/campaign`
 
@@ -9493,7 +9484,7 @@ family documents, medical, location, or financial data through this route.
 - Controller: `AdminController`
 - ASP.NET policy: `[Authorize(Policy = "SuperAdmin")]`
 - Response envelope: `ApiResponse<NotificationCampaignResultDto>`
-- Current codebase does **not** expose a separate Level 2 campaign route; any Level 2 targeting
+- Current codebase does **not** expose a separate Vault/Medical/Safety/Finance/Reports campaign route; any Vault/Medical/Safety/Finance/Reports targeting
   is an extension of the Phase 19 campaign endpoint.
 - Request DTO (`NotificationCampaignRequest`):
   - `title` (`string`, required)
@@ -9507,8 +9498,8 @@ family documents, medical, location, or financial data through this route.
   - `recipientCount` (`int`)
 
 **Current targeting confirmation:** the DTO supports targeting by `roles` and `planCodes` only.
-No explicit Level 2 module-adoption filter exists in the current `NotificationCampaignRequest`
-type. Any future AC-09 Level 2 targeting extension (e.g., module-adoption filter) is **NOT YET IMPLEMENTED** — not present in the current `NotificationCampaignRequest` DTO. Pending Level 2 build phase.
+No explicit Vault/Medical/Safety/Finance/Reports module-adoption filter exists in the current `NotificationCampaignRequest`
+type. Any future AC-09 Vault/Medical/Safety/Finance/Reports targeting extension (e.g., module-adoption filter) is **NOT YET IMPLEMENTED** — not present in the current `NotificationCampaignRequest` DTO. Pending Vault/Medical/Safety/Finance/Reports build phase.
 
 **Validation rules confirmed from `NotificationCampaignRequestValidator`:**
 - `title` required, max length `200`
@@ -9521,8 +9512,8 @@ type. Any future AC-09 Level 2 targeting extension (e.g., module-adoption filter
 
 ### 17.3 DB Tables
 
-**Level 2 admin config stored in existing tables (no new dedicated config tables):**
-Script `066_AlterVaultFamilySettings_AddAdminConfig.sql` (2026-05-30, updated 2026-05-31 to New SQL Format) adds all L2 admin config columns to `tblVaultFamilySettings` — storage mode, quota thresholds, offline cache, hybrid routing JSON, emergency link expiry, emergency contacts JSON, finance alert threshold (MONEY), document expiry lead times per category, location stale threshold, late arrival tolerance, finance privacy defaults.
+**Vault/Medical/Safety/Finance/Reports admin config stored in existing tables (no new dedicated config tables):**
+Script `066_AlterVaultFamilySettings_AddAdminConfig.sql` (2026-05-30, updated 2026-05-31 to New SQL Format) adds all Vault/Medical/Safety/Finance/Reports admin config columns to `tblVaultFamilySettings` — storage mode, quota thresholds, offline cache, hybrid routing JSON, emergency link expiry, emergency contacts JSON, finance alert threshold (MONEY), document expiry lead times per category, location stale threshold, late arrival tolerance, finance privacy defaults.
 
 Current implementation confirms Phase 20 family-admin tables already used for the parts of
 Section 17 that are live:
@@ -9535,7 +9526,7 @@ Section 17 that are live:
 | `NotificationRules` | Confirmed live via `GET /notification-rules` and `PUT /notification-rules/{ruleId}` |
 | `CustomAttendanceStatuses` | Confirmed live via `GET|POST|DELETE /attendance-statuses`; admin-owned family configuration table reused by Section 17 admin surfaces |
 
-**Spec-required tables — NOT YET IMPLEMENTED (pending Level 2 DB build phase):**
+**Spec-required tables — NOT YET IMPLEMENTED (pending Vault/Medical/Safety/Finance/Reports DB build phase):**
 
 | Table | Notes |
 |---|---|
@@ -9551,7 +9542,7 @@ Section 17 that are live:
 
 ### 17.4 Business Rules
 
-**Complete Level 2 Business Rules (confirmed from spec section 15):**
+**Complete Vault/Medical/Safety/Finance/Reports Business Rules (confirmed from spec section 15):**
 
 1. **Document storage quota by plan:**
    Free Trial: 100 MB · Basic: 500 MB · Family: 2 GB · Premium: 10 GB.
@@ -9605,7 +9596,7 @@ Section 17 that are live:
     to individual family documents, medical records, location history, or financial data.
     Enforced at the **database layer**, not just the UI.
 
-14. **Feedback lock after 24 hours.** Consistent with Level 1. Also applies to observations
+14. **Feedback lock after 24 hours.** Consistent with core. Also applies to observations
     linked to health concerns or urgent escalations. Accountability trail is permanent.
 
 15. **Expiry alert suppression.** When a document is renewed and a new version uploaded,
@@ -9746,7 +9737,7 @@ Trigger       : FamilyAdmin enables no-login emergency access for Emergency Fold
 | AC-06 | Finance Privacy Config | FamilyAdmin |
 | AC-07 | Report Automation Config | FamilyAdmin |
 | AC-08 | Super Admin Analytics Dashboard | SuperAdmin |
-| AC-09 | Notification Campaign Manager (L2) | SuperAdmin |
+| AC-09 | Notification Campaign Manager | SuperAdmin |
 
 **Confirmed UX behavior:**
 - SuperAdmin feature folder in current React app: `Mobile/src/features/admin/`
@@ -9782,7 +9773,7 @@ Trigger       : FamilyAdmin enables no-login emergency access for Emergency Fold
 - Route strings are defined inline in `Mobile/src/core/router/AppRouter.tsx`; no `RouteNames`
   constant map was found for these admin routes.
 - Current React app has implemented screens for Phase 19 / Phase 20 admin features, not
-  dedicated AC-01..AC-09 Level 2 screens.
+  dedicated AC-01..AC-09 Vault/Medical/Safety/Finance/Reports screens.
 - `Mobile/src/features/admin/repositories/AdminRepository.ts` uses the standard inline
   `AppConfig.isDemo` split. Confirmed live methods: `getDashboardStats`, `getFamilies`,
   `getPlans`, `getTaskTemplates`, `getFeatureFlags`, `updateFeatureFlag`, `sendCampaign`.
@@ -9804,7 +9795,7 @@ Trigger       : FamilyAdmin enables no-login emergency access for Emergency Fold
   `{isEnabled: recipients.length > 0}`. Note: UI `recipients[]` and `channels[]` fields are
   not persisted to backend (backend model only has `isEnabled`, `priorityOverride`,
   `deliveryDelayMinutes`); full UI alignment is deferred.
-- No dedicated Level 2 advanced-admin React provider/context — each AC screen uses
+- No dedicated Vault/Medical/Safety/Finance/Reports advanced-admin React provider/context — each AC screen uses
   `FamilyAdminL2Repository` directly via `useAuth().user.familyId`.
 - `Mobile/src/core/api/MasterApiReference.ts` stale paths corrected (2026-05-30):
   `GET_ANALYTICS` → `/api/admin/analytics/overview`;
@@ -9816,9 +9807,9 @@ Trigger       : FamilyAdmin enables no-login emergency access for Emergency Fold
 
 | Dependency | What is needed | Why |
 |---|---|---|
-| All Level 2 module controllers | Config changes affect module behavior | Storage config routes uploads; visibility config blocks routes |
-| `FamilyModuleVisibilityFilter` (Section 11) | Level 2 module toggle enforcement | Applied globally — includes L2 modules |
-| `AuditLogs` table (Section 5) | Audit trail | All Level 2 admin config mutations write AuditLogs |
+| All Vault/Medical/Safety/Finance/Reports module controllers | Config changes affect module behavior | Storage config routes uploads; visibility config blocks routes |
+| `FamilyModuleVisibilityFilter` (Section 11) | Vault/Medical/Safety/Finance/Reports module toggle enforcement | Applied globally — includes Vault/Medical/Safety/Finance/Reports modules |
+| `AuditLogs` table (Section 5) | Audit trail | All Vault/Medical/Safety/Finance/Reports admin config mutations write AuditLogs |
 | Google OAuth2 service | Access token for Drive API | Storage provider Google Drive mode |
 | AWS S3 (Phase 09) | Default app-managed storage | App-Managed mode stores documents in S3 |
 | `INotificationService` (Section 10) | Storage quota alerts, config-change notifications | Storage threshold alerts delivered via notification pipeline |
@@ -9827,13 +9818,8 @@ Trigger       : FamilyAdmin enables no-login emergency access for Emergency Fold
 
 ### 17.9 Deferred Items
 
-| # | Item | What is Needed | Priority |
-|---|---|---|---|
-| 1 | AC-03 Document Category Config | New table + endpoint + React screen | MEDIUM |
-| 2 | AC-05 Safe Zone Default Radius Config | Extend safety-config endpoint | MEDIUM |
-| 3 | AC-07 Report Automation Config | New endpoint + React screen | MEDIUM |
-| 4 | Escalation Config endpoint | New endpoint + React screen | MEDIUM |
-| 5 | AC-09 Campaign targeting by module adoption | Extend NotificationCampaignRequest DTO | LOW |
+Tracked in the Tracker: AC-03 Document Category config → FF-049 · AC-05 Safe Zone default radius → FF-050 · AC-07 Report automation → FF-051 ·
+Escalation config → FF-052 · AC-09 campaign targeting by module adoption → FF-053.
 
 ---
 
@@ -9868,7 +9854,7 @@ Trigger       : FamilyAdmin enables no-login emergency access for Emergency Fold
 
 | Role | Scope | Hard Restrictions |
 |---|---|---|
-| SuperAdmin | All families — via `/api/admin/...` endpoints only. | Cannot view Document Vault, Medical Records, Location History, or Finance data (Level 2). Absolute. Enforced at DB layer, not just UI. |
+| SuperAdmin | All families — via `/api/admin/...` endpoints only. | Cannot view Document Vault, Medical Records, Location History, or Finance data. Absolute. Enforced at DB layer, not just UI. |
 | FamilyAdmin | All data within their `FamilyId` scope. All children, all members, all configurations. | Cannot see other families. Cannot consent to Finance on behalf of adult members (DPDP Act 2023). |
 | Parent | Own family's data. All children's attendance, tasks, feedback. | Cannot see other families. Cannot modify other children's coin balances without role gate. |
 | Teacher | Own `TeacherProfile` sessions and explicitly assigned children only. | No access to other teachers' session data. No access to any other module (tasks, rewards, calendar write, etc.) except feedback submission and comment templates. |
@@ -9900,7 +9886,7 @@ Trigger       : FamilyAdmin enables no-login emergency access for Emergency Fold
 
 ---
 
-#### Level 1 — Module Access
+#### core — Module Access
 
 | Module / Operation | SA | FA | P | C | T | E |
 |---|---|---|---|---|---|---|
@@ -9964,7 +9950,7 @@ Trigger       : FamilyAdmin enables no-login emergency access for Emergency Fold
 
 ---
 
-#### Level 2 — Module Access
+#### Module Access
 
 | Module / Operation | SA | FA | P | C | T | E |
 |---|---|---|---|---|---|---|
@@ -9977,7 +9963,7 @@ Trigger       : FamilyAdmin enables no-login emergency access for Emergency Fold
 | **Safety / Location — SOS trigger** | — | — | — | ✓ | — | — |
 | **Finance — consent & data view** | — | ✓ (CFO) | Own (consent) | — | — | — |
 | **Finance — manage transactions** | — | ✓ | Own | — | — | — |
-| **Level 2 Reports** | — | ✓ | ✓ | — | — | — |
+| **Reports** | — | ✓ | ✓ | — | — | — |
 | **Advanced Admin — storage config** | ✓ | ✓ | — | — | — | — |
 | **Advanced Admin — document category config** | ✓ | ✓ | — | — | — | — |
 | **Advanced Admin — notification intelligence** | ✓ | ✓ | — | — | — | — |
@@ -9986,7 +9972,7 @@ Trigger       : FamilyAdmin enables no-login emergency access for Emergency Fold
 | **Advanced Admin — report automation** | — | ✓ | — | — | — | — |
 | **Advanced Admin — SuperAdmin analytics** | ✓ | — | — | — | — | — |
 
-#### Level 2 — DB Permission Seed (`tblRolePermission`, script `110_SeedRolePermissions_Level2.sql`)
+#### DB Permission Seed (`tblRolePermission`, script `110_SeedRolePermissions_Level2.sql`)
 
 The matrix above is enforced in the DB via `uspCheckRolePermission`. Modules: VAULT=11, MEDICAL=12, SAFETY=13,
 FINANCE=14, REPORTS=15. Permissions: V=1, CU=2, D=3, AR=4 (AV=5 is not applicable to 11–14).
@@ -10027,7 +10013,7 @@ Runtime-verified 2026-11-21 (18/18 permission checks passed on a fresh DB).
 
 8. **Attendance edit window:** Teacher can only edit an attendance record within **1 hour** of session submission. After 1 hour: `422`. This is a time-window gate, not a role gate.
 
-9. **Level 2 reads use the DB matrix (R3, 2026-11-21).** The Vault, Medical, Safety, Finance (CFO) and Reports
+9. **Vault/Medical/Safety/Finance/Reports reads use the DB matrix (R3, 2026-11-21).** The Vault, Medical, Safety, Finance (CFO) and Reports
    services call `IPermissionService.CheckAsync(role, module, View)` on reads, in addition to their code role gates.
    Editing `tblRolePermission` therefore changes read access too. Documented exception: Elder Medical summary paths
    (see §13.4).
@@ -10053,7 +10039,7 @@ WHERE FamilyId = @currentFamilyId
 
 Use `GetByIdForFamilyAsync(Guid id, long familyId, CancellationToken)` for family-owned GUID lookups. Resolve the internal family key from an authenticated membership or validated family scope and apply it with the soft-delete filter before materializing the entity. Users are scoped through an active `tblFamilyMember` row. Notifications use their nullable family FK for family-scoped operations. Recipient-only actions still use recipient authorization so they can support global notifications. Global system rewards use a separate system-catalog predicate.
 
-**Tables scoped by FamilyId:** Users (via FamilyMembers), Families, ChildProfiles, TeacherProfiles, AttendanceSessions, AttendanceRecords, TaskItems, TaskCompletions, TeacherFeedback, Rewards, RewardRedemptions, CalendarEvents, EventReminders, NotificationRules, ModuleVisibilityConfig, CustomAttendanceStatuses, VaultDocuments, VaultShareLinks, and all Level 2 entity tables.
+**Tables scoped by FamilyId:** Users (via FamilyMembers), Families, ChildProfiles, TeacherProfiles, AttendanceSessions, AttendanceRecords, TaskItems, TaskCompletions, TeacherFeedback, Rewards, RewardRedemptions, CalendarEvents, EventReminders, NotificationRules, ModuleVisibilityConfig, CustomAttendanceStatuses, VaultDocuments, VaultShareLinks, and all Vault/Medical/Safety/Finance/Reports entity tables.
 
 ---
 
@@ -10259,10 +10245,10 @@ WHERE  Id = @Id    -- GUID lookup
 
 **Exceptions and special cases:**
 - `tblCoinTransaction`: append-only — no soft delete. Records are never modified or deleted.
-- Document Vault (Level 2): deleted documents enter a **30-day recovery window**.
+- Document Vault: deleted documents enter a **30-day recovery window**.
   A background job sets a `PermanentDeleteAt` column; records are hard-deleted only
   after the recovery window expires.
-- Location history (Level 2): auto-purged after **30 days** by a background worker —
+- Location history: auto-purged after **30 days** by a background worker —
   this is a platform-level privacy commitment enforced at the application layer, not
   via the standard soft-delete pattern.
 
@@ -10481,9 +10467,9 @@ No partial writes are possible.
 
 ---
 
-### 19.7 SQL Script Inventory — Level 1
+### 19.7 SQL Script Inventory — core
 
-All 40 Level 1 scripts, in execution order.
+All 40 core scripts, in execution order.
 
 > Scripts 001–010 rewritten to New SQL Format (2026-05-31):
 > `tbl` prefix applied, BIGINT+GUID dual PK, BIGINT FK columns, full 18 audit columns.
@@ -10539,8 +10525,8 @@ All 40 Level 1 scripts, in execution order.
 - Manual execution only — the application never runs migrations at startup.
 - Scripts 033–034 confirmed from Section 10 Phase 17 documentation: `033_CreateNotifications.sql`, `034_CreateNotificationIndexes.sql`.
 
-**Level 2 registration scripts (audit phase P3, 2026-11-21):** `108`–`115` — L2 modules, module/role permissions,
-L2 lookup tables + seeds, master-data pointers, and SP alters for codes 20–23. Detail in §22.17 / §22.18.
+**Vault/Medical/Safety/Finance/Reports registration scripts (audit phase P3, 2026-11-21):** `108`–`115` — Vault/Medical/Safety/Finance/Reports modules, module/role permissions,
+Vault/Medical/Safety/Finance/Reports lookup tables + seeds, master-data pointers, and SP alters for codes 20–23. Detail in §22.17 / §22.18.
 All idempotent (re-run inserts 0 rows). `RunAllScripts.ps1` auto-discovers scripts — no runner edit needed.
 Full set 001–115 (087 intentionally absent) verified: 114/114 passed on a fresh LocalDB.
 
@@ -11150,8 +11136,8 @@ The API client and its separate refresh client both use JSON and a 20-second tim
 |---|---|---|
 | `subscriptionEnabled` | `false` | Shows PlansManager + SubscriptionScreen routes |
 | `aiFamilyAssist` | `false` | Level 3 — out of scope |
-| `medicalVault` | `false` | Level 2 — out of scope |
-| `financeTracker` | `false` | Level 2 — out of scope |
+| `medicalVault` | `false` | out of scope |
+| `financeTracker` | `false` | out of scope |
 
 ---
 
@@ -11287,7 +11273,7 @@ failures. One-off bugs and minor fixes are not documented here.
 - **Module:** Notification Engine (Section 10)
 - **Drift Type:** Stale docs
 - **What drifted:** Phase 17 ("Notification Engine: Push, Batching & History") was
-  implemented as part of the Level 1 backend but its raw implementation notes were
+  implemented as part of the core backend but its raw implementation notes were
   **never added** to ProjectOverview.md. The file jumped directly from Phase 16 to Phase 18.
   The `Notifications` table schema, notification history API endpoints, `NotificationDeliveryWorker`
   poll interval and retry logic, `MorningDigestWorker` and `EveningDigestWorker` schedules,
@@ -11336,7 +11322,7 @@ failures. One-off bugs and minor fixes are not documented here.
 
 - **Module:** Notification Engine (Section 10) / Database Standards (Section 19)
 - **Drift Type:** Stale docs
-- **What drifted:** The Level 1 script inventory runs 001–040. Scripts 033 and 034
+- **What drifted:** The core script inventory runs 001–040. Scripts 033 and 034
   correspond to Phase 17. Because Phase 17 notes were never recorded, the script names
   and what tables they create were unknown.
 - **How resolved:** RESOLVED (2026-05-30). Confirmed from Section 10 Phase 17 documentation
@@ -11400,7 +11386,7 @@ failures. One-off bugs and minor fixes are not documented here.
   read all raw phase notes (749 lines) to reconstruct the project state — with no guarantee
   of correctness since phase notes contain implementation-time inferences, not validated contracts.
 - **How resolved:** RESOLVED. This brain update session added structured Sections 1–21
-  covering all Level 1 and Level 2 modules. Raw phase execution notes are preserved below
+  covering all all modules modules. Raw phase execution notes are preserved below
   the structured sections for audit and are explicitly marked read-only.
 - **Recurrence risk:** HIGH without a maintenance discipline. Future sessions must update
   the relevant section after any structural change — not just append raw execution notes.
@@ -11425,20 +11411,20 @@ failures. One-off bugs and minor fixes are not documented here.
 
 ---
 
-### Drift Entry 008 — Level 2 Modules Had No Documentation
+### Drift Entry 008 — Vault/Medical/Safety/Finance/Reports Modules Had No Documentation
 
-- **Module:** Sections 12–17 (all Level 2 modules)
+- **Module:** Sections 12–17 (all Vault/Medical/Safety/Finance/Reports modules)
 - **Drift Type:** Missing fallback / stale docs
 - **What drifted:** Before this session, Sections 12–17 did not exist in ProjectOverview.md.
-  All Level 2 product requirements, screen definitions, business rules, and privacy rules
+  All Vault/Medical/Safety/Finance/Reports product requirements, screen definitions, business rules, and privacy rules
   (Document Vault, Medical Records, Safety, Finance, Reports, Advanced Admin) were locked
-  inside the source `.docx` file. Any session starting on Level 2 work would have had to
+  inside the source `.docx` file. Any session starting on Vault/Medical/Safety/Finance/Reports work would have had to
   read the full 1,965-line product document to understand the product.
-- **How resolved:** RESOLVED. Sections 12–17 document all confirmed Level 2 product content from `FamilyFirst_Level2_ProductDocument.docx`. Each section has a **NEXT PHASE** banner (added 2026-05-30) explicitly marking Level 2 as the next development phase — not current scope.
+- **How resolved:** RESOLVED. Sections 12–17 document all confirmed Vault/Medical/Safety/Finance/Reports product content from `FamilyFirst_Level2_ProductDocument.docx`. Each section has a **NEXT PHASE** banner (added 2026-05-30) explicitly marking Vault/Medical/Safety/Finance/Reports as the next development phase — not current scope.
   · Section 12 (Document Vault): DB schema designed, API paths confirmed by convention. Pending items resolved 2026-05-30.
   · Sections 13–17: product rules and business rules documented. API/DB schemas not yet designed.
-  · Level 2 tech spec does not exist yet. API paths and full DB schemas will be confirmed when Level 2 development begins.
-- **Recurrence risk:** LOW — NEXT PHASE banners make scope boundary explicit. No developer will accidentally start Level 2 work without a clear signal.
+  · Vault/Medical/Safety/Finance/Reports tech spec does not exist yet. API paths and full DB schemas will be confirmed when Vault/Medical/Safety/Finance/Reports development begins.
+- **Recurrence risk:** LOW — NEXT PHASE banners make scope boundary explicit. No developer will accidentally start Vault/Medical/Safety/Finance/Reports work without a clear signal.
 - **Date resolved:** 2026-05-29
 
 ---
@@ -12339,14 +12325,14 @@ To prevent new drift from accumulating:
      DO NOT edit the raw content below.
      ================================================================ -->
 
-## Project Documentation - FamilyFirst Level 1 Codex Development Plan
+## Project Documentation - FamilyFirst core Codex Development Plan
 
-Affected module section: Project Documentation / Level 1 Backend Development Plan
+Affected module section: Project Documentation / core Backend Development Plan
 What changed: Read and summarized `Source/FamilyFirst_L1_Codex_DevPlan.docx`.
 Files impacted: `Source/FamilyFirst_L1_Codex_DevPlan.docx` was read; `Source/ProjectOverview.txt` updated for task memory; `Source/ModuleIndex.txt` updated only to add navigation for the newly initialized overview section.
-Why changed: User requested that the FamilyFirst Level 1 Codex development plan be read.
+Why changed: User requested that the FamilyFirst core Codex development plan be read.
 Date: 2026-04-11
-Canonical status: Level 1 plan read. The document defines a backend-only .NET 8 / ASP.NET Core Web API / SQL Server 2022 Clean Architecture build with manual SQL scripts, JWT + refresh auth, MSG91 OTP, FCM push, AWS S3 photo verification, Domain/Application/Infrastructure/API layering, 20 implementation phases, 40 SQL scripts, and 103 API endpoints. No application source code was changed.
+Canonical status: core plan read. The document defines a backend-only .NET 8 / ASP.NET Core Web API / SQL Server 2022 Clean Architecture build with manual SQL scripts, JWT + refresh auth, MSG91 OTP, FCM push, AWS S3 photo verification, Domain/Application/Infrastructure/API layering, 20 implementation phases, 40 SQL scripts, and 103 API endpoints. No application source code was changed.
 
 Current plan summary:
 - Phase 01: Database Foundation & Solution Scaffold
@@ -12375,7 +12361,7 @@ Execution notes captured from the document:
 - Execute the phase SQL scripts immediately after generation.
 - Run `dotnet build` after each phase and require 0 errors.
 - Do not implement out-of-scope items for a phase.
-- Do not create Flutter, Angular, or frontend code for Level 1.
+- Do not create Flutter, Angular, or frontend code for core.
 - Raw `.sql` scripts are required; EF migrations are not used.
 
 Phase 00 status check:
@@ -12616,7 +12602,7 @@ Phase 11 implementation notes:
 
 ## Section 15 Family Finance & SMS Ledger — Pending Items Resolved (2026-05-30)
 
-Affected module section: Section 15 / Level 2 — Family Finance & SMS Ledger
+Affected module section: Section 15 / Family Finance & SMS Ledger
 What changed: Resolved all actionable [VERIFY] items. No source code written — documentation-only task.
 
 Changes applied:
@@ -12644,7 +12630,7 @@ Date: 2026-05-30
 
 ## Section 14 Safety, Location & Emergency — Pending Items Resolved (2026-05-30)
 
-Affected module section: Section 14 / Level 2 — Safety, Location & Emergency
+Affected module section: Section 14 / Safety, Location & Emergency
 What changed: Resolved all actionable [VERIFY] items. No source code written — documentation-only task.
 
 Changes applied:
@@ -12673,7 +12659,7 @@ Date: 2026-05-30
 
 ## Section 13 Medical & Health Records — Pending Items Resolved (2026-05-30)
 
-Affected module section: Section 13 / Level 2 — Medical & Health Records
+Affected module section: Section 13 / Medical & Health Records
 What changed: Resolved all actionable [VERIFY] items. No source code written — documentation-only task.
 
 Changes applied:
@@ -12684,11 +12670,11 @@ Changes applied:
 - **Timeline filters (13.2):** Confirmed `fromDate`, `toDate`, `eventType` query params. Event types: `Prescription`, `Vaccination`, `HospitalVisit`, `TestReport`, `DoctorNote`, `AllergyUpdate`.
 - **Emergency card share DTO (13.2):** `ShareEmergencyCardRequest` confirmed from Flow 3: `ExpiryHours (default 72, max 168)`, `Language (default "en")`. Response: `ShareLink`, `QrCodeData`, `ShareableImageUrl`, `ExpiresAt`.
 - **DB schema (13.3):** Designed full schema: `HealthProfiles` (16 cols), `Prescriptions` (15 cols), `Vaccinations` (12 cols), `HealthRecords` (12 cols), `EmergencyCardLinks` (14 cols + UX token index), `HeightWeightRecords` (10 cols). Planned scripts 041–046. `MedicationReminders` resolved — no separate table (uses `CalendarEvents` with `EventType=MedicineReminder`).
-- **React integration (13.6):** `MedicalProvider` Context + `useMedical()` hook. `MedicalRepository.ts` with inline `AppConfig.isDemo` split. Route paths expected. PDF via `window.print()`. QR via `qrcode.react`. Route names [VERIFY] pending Level 2 React DevPlan.
+- **React integration (13.6):** `MedicalProvider` Context + `useMedical()` hook. `MedicalRepository.ts` with inline `AppConfig.isDemo` split. Route paths expected. PDF via `window.print()`. QR via `qrcode.react`. Route names [VERIFY] pending Vault/Medical/Safety/Finance/Reports React DevPlan.
 - **Emergency card storage (13.8):** `EmergencyCardLinks` table confirmed. Live data (not snapshot) on link access — no invalidation needed. No `ExtendedExpiryAt` — extension = revoke + new link. QR: client-side `qrcode.react`. Image: server-side S3. Print: `window.print()`.
 - **AWS S3 (13.7):** Confirmed — same S3 bucket as Phase 09/Document Vault. Emergency card image also stored in S3.
 
-Source files read: NONE — all resolved from confirmed business rules, architecture standards, and Level 1 established patterns.
+Source files read: NONE — all resolved from confirmed business rules, architecture standards, and core established patterns.
 Date: 2026-05-30
 
 ---
@@ -12705,13 +12691,13 @@ Changes applied:
 4. **Section 1.5:** Renamed Flutter App Architecture → React/TypeScript App Architecture. Content rewritten from code inspection.
 5. **All 17 X.6 sections** renamed `Flutter Integration → React/TypeScript Integration`.
 6. **Sections 2.6–11.6** content replaced: `.dart` file paths → actual `.tsx` files + routes (confirmed from `Mobile/src/`); MockDataService → inline repository demo pattern; Riverpod/GoRouter → React Context/Router Router.
-7. **Sections 12–17 (Level 2)** given `NEXT PHASE` banner. Feature folder paths updated to `src/features/{module}/`.
+7. **Sections 12–17** given `NEXT PHASE` banner. Feature folder paths updated to `src/features/{module}/`.
 8. **Drift Entry 007:** Updated title + resolution text to reflect the two-stage correction (undocumented → Flutter docs → React/TypeScript docs).
-9. **Drift Entry 008:** Updated resolution text. NEXT PHASE banners added to all Level 2 sections.
+9. **Drift Entry 008:** Updated resolution text. NEXT PHASE banners added to all Vault/Medical/Safety/Finance/Reports sections.
 10. **Drift Entry 001:** 2 remaining [CONFIRM] items closed as architecture inferences (digest worker poll interval: 5-min; BatchGroup key: family+ruleKey+date).
 11. **Drift Entry 009 (OTP Storage — UNRESOLVED → DOCUMENTED):** Documented production requirement — in-memory safe for single-instance, Redis required for multi-instance. Section 2.4 updated with production constraint note and Redis wiring instructions.
 
-Source files read: Direct code inspection of `Mobile/src/` (confirmed all Level 1 React screens, routes, repositories).
+Source files read: Direct code inspection of `Mobile/src/` (confirmed all core React screens, routes, repositories).
 Date: 2026-05-30
 
 ---
@@ -12821,8 +12807,8 @@ What changed: Wrote Section 18 in full. Section was a stub ("not yet written"). 
 
 Content written:
 - **18.1 Role Definitions:** All 6 roles with int value, who, daily usage, emotional goal, and auth method (OTP vs PIN). Confirmed from CLAUDE.md.
-- **18.2 Role-wise Data Scope Rules:** Per-role data scope and hard restrictions, including Level 2 SuperAdmin isolation rule and Finance consent (DPDP Act 2023). Confirmed from CLAUDE.md.
-- **18.3 API Endpoint Authorization Matrix:** Full module-level authorization matrix for Level 1 (37 module/operation rows) and Level 2 (17 module/operation rows). 8 Critical Authorization Rules calling out non-obvious gates (SuperAdmin family endpoint block, Teacher narrow scope, Elder submit-only feedback, Parent vs FamilyAdmin delta, feedback delete rules, calendar update rules, attendance edit time-window gate). All confirmed from individual module sections 2–17.
+- **18.2 Role-wise Data Scope Rules:** Per-role data scope and hard restrictions, including Vault/Medical/Safety/Finance/Reports SuperAdmin isolation rule and Finance consent (DPDP Act 2023). Confirmed from CLAUDE.md.
+- **18.3 API Endpoint Authorization Matrix:** Full module-level authorization matrix for core (37 module/operation rows) and Vault/Medical/Safety/Finance/Reports (17 module/operation rows). 8 Critical Authorization Rules calling out non-obvious gates (SuperAdmin family endpoint block, Teacher narrow scope, Elder submit-only feedback, Parent vs FamilyAdmin delta, feedback delete rules, calendar update rules, attendance edit time-window gate). All confirmed from individual module sections 2–17.
 - **18.4 Row-Level Security Rules:** 8 rules covering FamilyId scoping (universal), IsDeleted = 0 filter (universal), Teacher scope filter with TeacherChildAssignments join, Child scope filter per-table, SuperAdmin isolation (no FamilyId claim), Elder read-only enforcement (service layer), IsEmergencyPriority count limit (Document Vault), and FamilyModuleVisibilityFilter gate. All confirmed from architecture standards and individual module implementations.
 
 Source files read: NONE — all data sourced from CLAUDE.md and individual module sections already in ProjectOverview.md.
@@ -12832,7 +12818,7 @@ Date: 2026-05-30
 
 ## Section 12 Document Vault — Pending Items Resolution (2026-05-30)
 
-Affected module section: Level 2 / Document Vault / Section 12
+Affected module section: Vault/Medical/Safety/Finance/Reports / Document Vault / Section 12
 What changed: Resolved all actionable [VERIFY] items in Section 12 of ProjectOverview.md. No source code written — documentation-only task.
 
 Changes applied:
@@ -12846,7 +12832,7 @@ Changes applied:
 - Confirmed `VaultNotifier extends StateNotifier<VaultState>` as the Flutter state notifier pattern. Confirmed `IVaultRepository` → `MockVaultRepository` / `VaultRepository` dual implementation per architecture standard.
 - Confirmed `VaultExpiryWorker` as dedicated background worker (follows Phase 16 pattern).
 - Architecture decisions applied for offline behavior: cache invalidation on vault open + foreground resume; encryption at rest mandatory; server-authoritative conflict resolution; upload-only offline queue.
-- 3 items legitimately remain [VERIFY] pending Flutter Level 2 DevPlan: exact route names, cache storage library, offline document viewer library.
+- 3 items legitimately remain [VERIFY] pending Flutter Vault/Medical/Safety/Finance/Reports DevPlan: exact route names, cache storage library, offline document viewer library.
 
 Date: 2026-05-30
 
@@ -13043,21 +13029,21 @@ Phase 20 implementation notes:
 - Existing `AttendanceRecord.Status` remains enum-backed to the original default `AttendanceStatus` values. Phase 20 did not introduce an `AttendanceRecords` schema change, so custom statuses are exposed as configurable family metadata and attendance-module lookup data only. This boundary is an explicit implementation inference to stay inside the documented phase scope without inventing a cross-table status migration.
 - Final integration wiring in `Program.cs` now registers all background services already present in `Infrastructure/Data/BackgroundServices`: `ReminderDeliveryWorker`, `BirthdayEventGeneratorWorker`, `NotificationDeliveryWorker`, `MorningDigestWorker`, `EveningDigestWorker`, and `WeeklyDigestWorker`.
 
-## Section 16 Level 2 Reports & Insights — Pending Items Resolved (2026-05-30)
+## Section 16 Reports & Insights — Pending Items Resolved (2026-05-30)
 
-Affected module section: Section 16 / Level 2 — Reports & Insights
+Affected module section: Section 16 / Reports & Insights
 What changed: Resolved all actionable [VERIFY] and TBD items. No source code written — documentation-only task.
 
 Changes applied:
 
-- **Route names (16.6):** Removed `[VERIFY]` block. Confirmed Level 1 routes from `AppRouter.tsx` (code inspection):
+- **Route names (16.6):** Removed `[VERIFY]` block. Confirmed core routes from `AppRouter.tsx` (code inspection):
   - `/reports` → `ScoresReportsScreen.tsx` (RP-01) ✓
   - `/reports/weekly` → `WeeklyDigestScreen.tsx` (RP-02) ✓
-  - `/reports/attendance` → `AttendanceSummaryScreen.tsx` (Level 1 attendance summary) ✓
-  Level 2 routes set as expected (confirmed when Level 2 React DevPlan is built):
+  - `/reports/attendance` → `AttendanceSummaryScreen.tsx` (core attendance summary) ✓
+  Vault/Medical/Safety/Finance/Reports routes set as expected (confirmed when Vault/Medical/Safety/Finance/Reports React DevPlan is built):
   `/reports/monthly` (RP-03), `/reports/child/:childId` (RP-04), `/reports/finance` (RP-05), `/reports/documents` (RP-06), `/reports/health` (RP-07).
 
-- **Script TBD markers (16.3):** Changed `(Level 2 Phase, TBD)` → `(Level 2 Reports Build Phase)` on scripts 058 and 059.
+- **Script TBD markers (16.3):** Changed `(build phase, TBD)` → `(Reports Build Phase)` on scripts 058 and 059.
 
 - **ChildPillarScoreHistory table added (16.3, 16.4, 16.5, 16.7):**
   The RP-04 Child Monthly Summary requires 3-month pillar score radar chart evolution. `ChildProfiles` holds only current scores — regenerating 3-month trends from `TaskCompletions` is incorrect because scores are capped and task deletions change retroactive counts.
@@ -13071,7 +13057,7 @@ Changes applied:
 
 - **PDF rendering library (16.5 Flow 3, 16.3 ReportExports rationale):** Replaced "headless renderer" with **QuestPDF** (.NET 8 fully managed NuGet library — no native dependencies, no headless browser). Updated 16.7 Dependencies table to include QuestPDF.
 
-Source files read: Direct code inspection of `Mobile/src/core/router/AppRouter.tsx` (confirmed Level 1 report routes).
+Source files read: Direct code inspection of `Mobile/src/core/router/AppRouter.tsx` (confirmed core report routes).
 
 ---
 
@@ -13102,20 +13088,20 @@ What changed: Resolved all actionable [VERIFY] items. No source code written —
 
 ### Drift Entry 076 — Section 12 Document Vault: Flutter Library References Incorrect (React Implementation)
 
-- **What drifted:** Section 12.6 [VERIFY] block referenced "Flutter Level 2 DevPlan" and listed Flutter libraries: `Hive / Isar` for offline cache, `flutter_pdfview / syncfusion_flutter_pdfviewer` for document viewer. These are Flutter libraries; the actual implementation is React/TypeScript.
+- **What drifted:** Section 12.6 [VERIFY] block referenced "Flutter Vault/Medical/Safety/Finance/Reports DevPlan" and listed Flutter libraries: `Hive / Isar` for offline cache, `flutter_pdfview / syncfusion_flutter_pdfviewer` for document viewer. These are Flutter libraries; the actual implementation is React/TypeScript.
 - **Resolution:** Corrected to React equivalents confirmed by architecture convention:
-  - Cache storage: `localStorage` + `CacheService.ts` (same as Level 1). Document binaries served via S3 presigned URL — not cached in localStorage.
+  - Cache storage: `localStorage` + `CacheService.ts` (same as core). Document binaries served via S3 presigned URL — not cached in localStorage.
   - Offline document viewer: Browser-native PDF rendering via `<embed>` or `<iframe>` with presigned URL. `window.print()` for export. No additional React library required.
-  - Route names: still `[VERIFY]` pending Level 2 React DevPlan (expected: `/families/:familyId/vault`, `/families/:familyId/vault/:documentId`, `/families/:familyId/vault/emergency`).
+  - Route names: still `[VERIFY]` pending Vault/Medical/Safety/Finance/Reports React DevPlan (expected: `/families/:familyId/vault`, `/families/:familyId/vault/:documentId`, `/families/:familyId/vault/emergency`).
 - **Recurrence risk:** LOW — Flutter references removed. Confirmed React architecture now documented.
 
 ---
 
 ### Drift Entry 077 — Section 17 Advanced Admin: [VERIFY] Implementation Status Replaced
 
-- **What drifted:** Section 17.2 used `[VERIFY]` for the implementation status of 6 Level 2 config endpoints (storage, document-categories, safety-config, finance-config, report-config, emergency-config, escalation-config) and for the AC-09 Level 2 targeting extension. Section 17.3 used `[VERIFY]` header for Level 2 config table schemas and "Spec-required tables still [VERIFY]". Section 17.6 used `[VERIFY]` for future Level 2 admin React provider.
-- **Confirmed from source:** `FamilyAdminController.cs` inspected (2026-05-30). None of the 6 Level 2 config endpoints exist. Only Phase 20 endpoints are implemented: `GET|PUT /module-visibility`, `GET /notification-rules`, `PUT /notification-rules/{ruleId}`, `GET|POST|DELETE /attendance-statuses`. No Level 2 DB scripts exist (scripts 001–040 confirmed complete). No Level 2 advanced-admin React provider or repository files exist.
-- **Resolution:** All `[VERIFY]` implementation status markers replaced with `NOT YET IMPLEMENTED — Pending Level 2 build phase. Confirmed from source inspection (2026-05-30)`. DB tables section reheaded as "NOT YET IMPLEMENTED". Late arrival tolerance default marked as "NOT SPECIFIED in product document." Level 2 React provider note updated to confirmed status.
+- **What drifted:** Section 17.2 used `[VERIFY]` for the implementation status of 6 Vault/Medical/Safety/Finance/Reports config endpoints (storage, document-categories, safety-config, finance-config, report-config, emergency-config, escalation-config) and for the AC-09 Vault/Medical/Safety/Finance/Reports targeting extension. Section 17.3 used `[VERIFY]` header for Vault/Medical/Safety/Finance/Reports config table schemas and "Spec-required tables still [VERIFY]". Section 17.6 used `[VERIFY]` for future Vault/Medical/Safety/Finance/Reports admin React provider.
+- **Confirmed from source:** `FamilyAdminController.cs` inspected (2026-05-30). None of the 6 Vault/Medical/Safety/Finance/Reports config endpoints exist. Only Phase 20 endpoints are implemented: `GET|PUT /module-visibility`, `GET /notification-rules`, `PUT /notification-rules/{ruleId}`, `GET|POST|DELETE /attendance-statuses`. No Vault/Medical/Safety/Finance/Reports DB scripts exist (scripts 001–040 confirmed complete). No Vault/Medical/Safety/Finance/Reports advanced-admin React provider or repository files exist.
+- **Resolution:** All `[VERIFY]` implementation status markers replaced with `NOT YET IMPLEMENTED — Pending Vault/Medical/Safety/Finance/Reports build phase. Confirmed from source inspection (2026-05-30)`. DB tables section reheaded as "NOT YET IMPLEMENTED". Late arrival tolerance default marked as "NOT SPECIFIED in product document." Vault/Medical/Safety/Finance/Reports React provider note updated to confirmed status.
 - **Recurrence risk:** LOW — unimplemented status is now explicitly stated, not marked as uncertain.
 
 Source files read this session: `ReminderDeliveryWorker.cs`, `AttendanceService.cs` (grep), `RewardService.cs` (grep), `FamilyAdminController.cs` (confirmed from prior session read).
@@ -13261,9 +13247,9 @@ Date: 2026-05-30
 - **Recurrence risk:** High. Demo branches cannot reveal these. Every live-mode flow needs an end-to-end check
   (founder-owned testing, see P13C).
 
-### Drift Entry 081 — Level 2 Data Exposure & Missing Role Gates (Sections 12, 13, 14, 16, 18)
+### Drift Entry 081 — Vault/Medical/Safety/Finance/Reports Data Exposure & Missing Role Gates (Sections 12, 13, 14, 16, 18)
 
-- **Module:** Document Vault, Medical, Safety, Reports (Level 2 services)
+- **Module:** Document Vault, Medical, Safety, Reports (Vault/Medical/Safety/Finance/Reports services)
 - **Drift type:** Other (security). The documented business rules were not enforced in code.
 - **Symptom:**
   - **Vault:** the anonymous share token returned all active share tokens and past version URLs. FileUrl from the
@@ -13279,7 +13265,7 @@ Date: 2026-05-30
   render.
 - **False positive noted:** the finance question endpoints already enforced consent through
   `QueryConsentedTransactions()`.
-- **Recurrence risk:** High. New Level 2 reads must go through the module's permission helper. New URL-bearing DTO
+- **Recurrence risk:** High. New Vault/Medical/Safety/Finance/Reports reads must go through the module's permission helper. New URL-bearing DTO
   fields must use `IVaultStorageService.CreateReadUrl`.
 
 ### Drift Entry 080 — Unthrottled PIN/Password Sign-in (Section 2)
@@ -13309,9 +13295,9 @@ Date: 2026-05-30
 
 ---
 
-## Phase L2-1 Document Vault — Implementation Record (2026-05-30)
+## Phase DV-1 Document Vault — Implementation Record (2026-05-30)
 
-**Affected module section:** Level 2 / Document Vault / Section 12
+**Affected module section:** Vault/Medical/Safety/Finance/Reports / Document Vault / Section 12
 **Status:** COMPLETE — all backend and React files implemented.
 
 ### Backend files written (SQL → Domain → Application → Infrastructure → API)
@@ -13358,7 +13344,7 @@ Date: 2026-05-30
 - `AppConfig.ts` — `documentVault: true` enabled
 
 ### Key decisions
-- PK naming: `DocumentId`, `VersionId`, `ShareLinkId` — consistent with L1 live convention (not spec's `Id`)
+- PK naming: `DocumentId`, `VersionId`, `ShareLinkId` — consistent with core live convention (not spec's `Id`)
 - FamilyMember FK: local column `MemberId` → parent `FamilyMembers(FamilyMemberId)` — valid SQL; matches API DTO field name
 - `SYSUTCDATETIME()` used throughout — matches all 40 existing scripts
 - Emergency folder screen works without auth — routes outside ProtectedRoute wrapper
@@ -13366,10 +13352,10 @@ Date: 2026-05-30
 
 ---
 
-## Phase L2-1 Pending Items Resolution (2026-05-30)
+## Phase DV-1 Pending Items Resolution (2026-05-30)
 
-**Affected module section:** Level 2 / Document Vault / Section 12
-**Status:** All 4 pending items from Phase L2-1 resolved.
+**Affected module section:** Vault/Medical/Safety/Finance/Reports / Document Vault / Section 12
+**Status:** All 4 pending items from Phase DV-1 resolved.
 
 ### Items resolved
 
@@ -13402,13 +13388,13 @@ Date: 2026-05-30
 
 ---
 
-## Phase L2-2 Medical & Health Records — Implementation Record (2026-05-30)
+## Phase MR-2 Medical & Health Records — Implementation Record (2026-05-30)
 
-**Affected module section:** Level 2 / Medical & Health Records / Section 13
+**Affected module section:** Vault/Medical/Safety/Finance/Reports / Medical & Health Records / Section 13
 **Status:** COMPLETE — all backend and React files implemented.
 
 ### Script number correction
-Section 13.3 originally listed scripts 041–046 (relative placeholder numbers). Actual script numbers corrected to 046–051 to continue from L2-1 (which consumed 041–045). All Section 13.3 entries updated.
+Section 13.3 originally listed scripts 041–046 (relative placeholder numbers). Actual script numbers corrected to 046–051 to continue from DV-1 (which consumed 041–045). All Section 13.3 entries updated.
 
 ### Backend files written
 
@@ -13454,18 +13440,18 @@ Section 13.3 originally listed scripts 041–046 (relative placeholder numbers).
 - Vaccination status stored as NVARCHAR ('Given', 'Due', 'Overdue', 'NotApplicable') — matches spec and CHECK constraint; no int enum mapping needed
 - HealthRecord EventType stored as NVARCHAR — same pattern
 - `GetOrCreateProfileAsync` — profile created on first PUT or first access to avoid manual seeding
-- Recurring prescription → uses existing `ICalendarService.CreateEventAsync` with `EventType.MedicineReminder = 5` — no new method on Level 1 interface
+- Recurring prescription → uses existing `ICalendarService.CreateEventAsync` with `EventType.MedicineReminder = 5` — no new method on core interface
 - Emergency card share link is always no-login (confirmed: Section 13.8) — public route outside ProtectedRoute
 
 ---
 
-## Phase L2-3 Safety, Location & Emergency — Implementation Record (2026-05-30)
+## Phase SL-3 Safety, Location & Emergency — Implementation Record (2026-05-30)
 
-**Affected module section:** Level 2 / Safety, Location & Emergency / Section 14
+**Affected module section:** Vault/Medical/Safety/Finance/Reports / Safety, Location & Emergency / Section 14
 **Status:** COMPLETE — all backend and React files implemented.
 
 ### SQL script number correction
-Section 14.3 originally listed placeholder numbers 047–051. Actual numbers are 052–056 (continuing from L2-2 which consumed 046–051). Section 14.3 script references corrected in place.
+Section 14.3 originally listed placeholder numbers 047–051. Actual numbers are 052–056 (continuing from MR-2 which consumed 046–051). Section 14.3 script references corrected in place.
 
 ### Backend files — ALL previously implemented (confirmed this session)
 
@@ -13523,13 +13509,13 @@ Section 14.3 originally listed placeholder numbers 047–051. Actual numbers are
 
 ---
 
-## Phase L2-4 Reports & Insights Extension — Implementation Record (2026-05-30)
+## Phase RP-4 Reports & Insights Extension — Implementation Record (2026-05-30)
 
-**Affected module section:** Level 2 / Reports & Insights / Section 16
+**Affected module section:** Vault/Medical/Safety/Finance/Reports / Reports & Insights / Section 16
 **Status:** COMPLETE — extension only; no existing files rewritten.
 
 ### SQL script number correction
-Section 16.3 originally listed placeholder numbers 058–060. Actual numbers are 057–059 (continuing from L2-3 which consumed 052–056). Section 16.3 script references corrected in place.
+Section 16.3 originally listed placeholder numbers 058–060. Actual numbers are 057–059 (continuing from SL-3 which consumed 052–056). Section 16.3 script references corrected in place.
 
 ### Backend files written / extended
 
@@ -13541,9 +13527,9 @@ Section 16.3 originally listed placeholder numbers 058–060. Actual numbers are
 **Application Layer (EXTENSION only):**
 - `MonthlyReportDto.cs` (new) — `MonthlyFamilyReportDto`, `MonthlyChildSummaryItemDto`, `ChildMonthlySummaryDto`, `PillarScoreSnapshotDto`, `ExpiringDocumentItemDto`, `HealthReminderItemDto`, `MonthlyFinanceSnapshotDto`, `ReportExportDto`.
 - `MonthlyReportRequest.cs` (new) — `MonthlyReportRequest`, `ExportReportRequest`.
-- `WeeklyDigestDto.cs` (EXTENDED) — added 3 optional L2 fields: `ExpiringDocuments?`, `HealthReminders?`, `FinanceSnapshotText?`. All nullable — missing module data gracefully omitted.
+- `WeeklyDigestDto.cs` (EXTENDED) — added 3 optional Vault/Medical/Safety/Finance/Reports fields: `ExpiringDocuments?`, `HealthReminders?`, `FinanceSnapshotText?`. All nullable — missing module data gracefully omitted.
 - `IReportService.cs` (EXTENDED) — added 5 new method signatures: `GetMonthlyFamilyReportAsync`, `GetChildMonthlySummaryAsync`, `GetDocumentExpiryReportAsync`, `GetHealthReminderSummaryAsync`, `ExportReportAsync`.
-- `ReportService.cs` (EXTENDED) — constructor adds 3 new optional/required deps: `ICoinTransactionRepository` (required), `IVaultDocumentRepository?` (optional), `IMedicalRepository?` (optional). `BuildWeeklyDigestAsync` extended to populate L2 health+document sections when deps are present. 5 new public methods + 3 new private helpers (`BuildHealthRemindersAsync`, `ResolvePeriod`, `GenerateMonthlyHeadline`, `GenerateChildNarrative`). `ExportReportAsync` throws `NotImplementedException` — QuestPDF integration deferred to post-L2-4 sprint.
+- `ReportService.cs` (EXTENDED) — constructor adds 3 new optional/required deps: `ICoinTransactionRepository` (required), `IVaultDocumentRepository?` (optional), `IMedicalRepository?` (optional). `BuildWeeklyDigestAsync` extended to populate Vault/Medical/Safety/Finance/Reports health+document sections when deps are present. 5 new public methods + 3 new private helpers (`BuildHealthRemindersAsync`, `ResolvePeriod`, `GenerateMonthlyHeadline`, `GenerateChildNarrative`). `ExportReportAsync` throws `NotImplementedException` — QuestPDF integration deferred to post-RP-4 sprint.
 - `ReportsController.cs` (EXTENDED) — 5 new endpoints: `GET /monthly`, `GET /children/{childId}/reports/monthly`, `GET /reports/documents/expiry`, `GET /reports/health/reminders`, `POST /reports/export`.
 
 ### React files written / extended
@@ -13554,27 +13540,25 @@ Section 16.3 originally listed placeholder numbers 058–060. Actual numbers are
 - `AppRouter.tsx` (EXTENDED) — added `/reports/monthly` and `/reports/archive` routes.
 
 ### Key decisions
-- `ReportService` constructor uses optional DI (`IVaultDocumentRepository? = null`, `IMedicalRepository? = null`) so the service compiles and functions correctly even if L2 modules are not yet registered — matching the graceful-omission business rule from Section 16.4.
+- `ReportService` constructor uses optional DI (`IVaultDocumentRepository? = null`, `IMedicalRepository? = null`) so the service compiles and functions correctly even if Vault/Medical/Safety/Finance/Reports modules are not yet registered — matching the graceful-omission business rule from Section 16.4.
 - Pillar score history returns current-month-only snapshot until `ChildPillarScoreHistory` table is seeded by `WeeklyDigestWorker` (script 059 created; worker extension is a separate task).
 - `ExportReportAsync` throws `NotImplementedException` — PDF generation requires `QuestPDF` NuGet + S3 integration; stubbed to unblock React UI that shows a disabled Export button.
 - Coin transaction type strings confirmed as `"Earned"` and `"Spent"` (from `CoinService` constants) — used directly rather than a static enum class.
 - Monthly report FinanceSnapshot is always `null` in this phase — Finance module (Section 15) not yet implemented.
 
-### PENDING — deferred to separate sprints
-- `WeeklyDigestWorker` extension to: (a) store generated digests in `WeeklyDigestArchive`, (b) take monthly pillar snapshots in `ChildPillarScoreHistory` on first Sunday of each month.
-- `QuestPDF` integration for `ExportReportAsync` — currently throws `NotImplementedException`.
-- `GET /reports/archive` endpoint for React `ReportArchiveScreen` live mode.
-- Finance snapshot in monthly report (after Section 15 Finance module is implemented).
+### Follow-ups (verified 2026-12-06)
+- Built since: `WeeklyDigestArchive` storage and monthly `ChildPillarScoreHistory` snapshots (`WeeklyDigestWorker`), `GET /reports/archive`, PDF export (P10A, §16.8).
+- Still open: the monthly report `FinanceSnapshot` is never set by `ReportService` → tracked as FF-090.
 
 ---
 
-## Phase L2-5 Family Finance & SMS Ledger — Implementation Record (2026-05-30)
+## Phase FF-5 Family Finance & SMS Ledger — Implementation Record (2026-05-30)
 
-**Affected module section:** Level 2 / Family Finance & SMS Ledger / Section 15
+**Affected module section:** Vault/Medical/Safety/Finance/Reports / Family Finance & SMS Ledger / Section 15
 **Status:** COMPLETE — all backend and React files implemented.
 
 ### Script number correction
-Section 15.3 originally listed placeholder numbers 052–057. Actual numbers are 060–065 (continuing from L2-4 which consumed 057–059; L2-3 Safety already occupied 052–056). Section 15.3 script references corrected in place. User instruction to "Start with 056_CreateFinanceTransactions.sql" noted as a typo; actual first Finance script is 060_CreateFinanceConsents.sql.
+Section 15.3 originally listed placeholder numbers 052–057. Actual numbers are 060–065 (continuing from RP-4 which consumed 057–059; SL-3 Safety already occupied 052–056). Section 15.3 script references corrected in place. User instruction to "Start with 056_CreateFinanceTransactions.sql" noted as a typo; actual first Finance script is 060_CreateFinanceConsents.sql.
 
 ### SQL Scripts (new)
 - `060_CreateFinanceConsents.sql` — `tblFinanceConsent` + BIGINT FKs×2 + UK FamilyMemberId + IDX ConsentToken ✓ New SQL Format
@@ -13627,22 +13611,18 @@ Section 15.3 originally listed placeholder numbers 052–057. Actual numbers are
 - `FinanceService` does not extend any existing service — clean new implementation per CLAUDE.md single-controller-per-module rule.
 - Finance module routes all feature-gated under `AppConfig.features.financeTracker` — disabled families see no finance UI. Consent accept/decline pages are **outside** this gate (accessible by invited members who may not have the app installed).
 
-### PENDING
-- FamilyLedger Android SDK integration (SMS capture) — separate companion app, not part of React web app.
-- WhatsApp Business API integration for transaction questioning messages.
-- NLP/regex SMS parser service (server-side transaction categorisation from raw SMS text).
-- Monthly reminder SMS scheduler (uses `FinanceConsents.LastReminderSentAt`).
-- 30-day grace hard-purge for opted-out transaction rows (background worker).
+### Follow-ups
+Tracked in the Tracker: FF-067 (FamilyLedger SDK), FF-068 (WhatsApp), FF-069 (SMS parser + ingest), FF-062 (consent reminder worker), FF-063 (30-day purge worker).
 
 ---
 
-## Phase L2-6 Advanced Admin Configuration — Implementation Record (2026-05-30)
+## Phase AC-6 Advanced Admin Configuration — Implementation Record (2026-05-30)
 
-**Affected module section:** Level 2 / Advanced Admin Configuration / Section 17
+**Affected module section:** Vault/Medical/Safety/Finance/Reports / Advanced Admin Configuration / Section 17
 **Status:** COMPLETE — extension only; no existing files rewritten.
 
 ### Storage approach confirmed
-No new dedicated config tables created. All L2 family-level admin config stored in `VaultFamilySettings` via new columns (idempotent `ALTER TABLE` script). Rationale: avoids proliferating single-row-per-family config tables; `VaultFamilySettings` already owns per-family state and had the right FK structure.
+No new dedicated config tables created. All Vault/Medical/Safety/Finance/Reports family-level admin config stored in `VaultFamilySettings` via new columns (idempotent `ALTER TABLE` script). Rationale: avoids proliferating single-row-per-family config tables; `VaultFamilySettings` already owns per-family state and had the right FK structure.
 
 ### SQL (one ALTER TABLE script)
 - `066_AlterVaultFamilySettings_AddAdminConfig.sql` — alters `tblVaultFamilySettings` (all refs updated from VaultFamilySettings). FinanceLargeTransactionThreshold→MONEY. All 16 new columns + constraint names follow DF_tblVaultFamilySettings_* standard ✓ New SQL Format
@@ -13714,11 +13694,10 @@ No new dedicated config tables created. All L2 family-level admin config stored 
 
 ---
 
-## Section 22 — PENDING IMPLEMENTATION TASKS
+## Section 22 — Cross-cutting Standards & Implementation Records
 
-Added: 2026-06-01 | Status: IN PROGRESS — foundation work started 2026-06-17
-Scope: Backend (all services) + React (all repositories)
-Implementation order: approved and started; continue section by section in documented phase order.
+Added: 2026-06-01 | Scope: Backend (all services) + React (all repositories)
+Work status (what is pending, its order and sprint) lives only in the Tracker (`Tracker/`, http://localhost:4310). This section records the standards and how they were implemented.
 
 ---
 
@@ -14261,10 +14240,10 @@ Current values (15):
 
 Seed scripts:
   `108_SeedModules_Level2.sql`            — tblModule rows 11–15 (codes VAULT, MEDICAL, SAFETY, FINANCE, REPORTS)
-  `109_SeedModulePermissions_Level2.sql`  — applicable permissions per L2 module (no AV on 11–14)
-  `110_SeedRolePermissions_Level2.sql`    — role matrix; see §18.3 "Level 2 — DB Permission Seed"
+  `109_SeedModulePermissions_Level2.sql`  — applicable permissions per Vault/Medical/Safety/Finance/Reports module (no AV on 11–14)
+  `110_SeedRolePermissions_Level2.sql`    — role matrix; see §18.3 "DB Permission Seed"
 
-Remaining: services do not yet call `IPermissionService.CheckAsync(..., FamilyFirstModule.<L2>, ...)` — audit phase P4.
+Remaining: services do not yet call `IPermissionService.CheckAsync(..., FamilyFirstModule.<Vault/Medical/Safety/Finance/Reports>, ...)` — audit phase P4.
 
 ---
 
@@ -14279,7 +14258,7 @@ Current values (codes 0–19): Family, Role, Module, Permission, Plan, User, Fam
 
 Status: IMPLEMENTED 2026-11-21 (audit phase P3) — runtime-verified on a fresh DB.
 
-Level 2 codes (20–23):
+Vault/Medical/Safety/Finance/Reports codes (20–23):
 
 | Code | Enum | Table | Rows | `<Entity>Code` values = value persisted today by the entity |
 |---|---|---|---|---|
@@ -14290,11 +14269,11 @@ Level 2 codes (20–23):
 
 Scripts: `111_CreateLookupTables_Level2.sql`, `112_SeedLookupTables_Level2.sql`, `113_SeedMasterData_Level2.sql`,
 `114_AlterSP_GetMasterDataByCode_Level2.sql` (v1.3), `115_AlterSP_GetMasterDataByCodeInternal_Level2.sql` (v1.2).
-Level 1 SP branches are byte-identical to 085/086 (verified by diff).
+core SP branches are byte-identical to 085/086 (verified by diff).
 
-**Integration rule for P4/P8:** L2 entities still persist the code string/int, not the lookup FK. The UI sends the
+**Integration rule for P4/P8:** Vault/Medical/Safety/Finance/Reports entities still persist the code string/int, not the lookup FK. The UI sends the
 lookup GUID → service resolves via `IMasterDataResolver` (validates) → persist the row's `Code` (or enum int for
-DocumentCategory). No schema change to L2 entity tables is required.
+DocumentCategory). No schema change to Vault/Medical/Safety/Finance/Reports entity tables is required.
 If a C# enum/constant set changes, add the lookup row in a NEW script — keep Code and constant identical.
 
 ---
@@ -14362,16 +14341,16 @@ and lookup lists, the correct endpoint is `POST /api/GetMasters`.
     - getMasters('CalendarEventType') → event type dropdown
 
   TASK-REACT-11 | VaultRepository.ts
-    - getMasters('DocumentCategory') → after Level 2 MasterDataCodes seeded
+    - getMasters('DocumentCategory') → after Vault/Medical/Safety/Finance/Reports MasterDataCodes seeded
 
   TASK-REACT-12 | MedicalRepository.ts
-    - getMasters('HealthRecordType') → after Level 2 MasterDataCodes seeded
+    - getMasters('HealthRecordType') → after Vault/Medical/Safety/Finance/Reports MasterDataCodes seeded
 
   TASK-REACT-13 | SafetyRepository.ts
-    - getMasters('SafeZoneType') → after Level 2 MasterDataCodes seeded
+    - getMasters('SafeZoneType') → after Vault/Medical/Safety/Finance/Reports MasterDataCodes seeded
 
   TASK-REACT-14 | FinanceRepository.ts
-    - getMasters('FinanceCategory') → after Level 2 MasterDataCodes seeded
+    - getMasters('FinanceCategory') → after Vault/Medical/Safety/Finance/Reports MasterDataCodes seeded
 
   TASK-REACT-15 | ReportsRepository.ts
     - getMasters('CalendarEventType'), getMasters('TaskType') → filter dropdowns
@@ -14413,7 +14392,7 @@ No hardcoded option arrays are permitted in live mode. Demo mode inline arrays a
     into `FamilyAdminL2Repository` as typed constants `[VERIFY — candidate master data]`.
   - **NotificationRules rebuilt on the real contract.** It lists the API rules and toggles `isEnabled`, saving only
     changed rules by their real `ruleId`. Before R6 it saved hardcoded ids `'1'`–`'6'` and failed silently. Per-role
-    recipient and channel toggles were removed: no endpoint stores them `[VERIFY — L2 AC spec]`.
+    recipient and channel toggles were removed: no endpoint stores them `[VERIFY — Vault/Medical/Safety/Finance/Reports AC spec]`.
   - **Analytics** shows only the real all-time totals. The fabricated heatmap, the derived "trend", the dead date
     toggle and the Export button were removed `[VERIFY — time-series endpoint needed]`.
   - **Demo lookups.** The Elder, Reports, Feedback and Reward repositories use `getDemoMasters` (one source).
@@ -14441,7 +14420,7 @@ No hardcoded option arrays are permitted in live mode. Demo mode inline arrays a
       relationship semantics confirmed `[VERIFY]`.
     - **EF package versions** (Application 8.0.8 vs SqlServer 8.0.0; NuGet resolves 8.0.8) need a restore. The
       Application EF reference stays because `CoinService` catches `DbUpdateConcurrencyException`.
-    - **Level 2 lookup GUIDs via `IMasterDataResolver`** is a DTO contract change, to plan with the mobile team.
+    - **Vault/Medical/Safety/Finance/Reports lookup GUIDs via `IMasterDataResolver`** is a DTO contract change, to plan with the mobile team.
     - **Maskable manifest icon** needs a safe-zone asset.
   - **Unused widgets — DELETED 2026-11-21 (founder instruction).** Re-verified with no imports, lazy imports or barrel files; `tsc` = 0 after deletion. Removed 19 files:
     - calendar: CalendarEventTile
@@ -14451,7 +14430,7 @@ No hardcoded option arrays are permitted in live mode. Demo mode inline arrays a
       WeekMiniCalendar
     - tasks: TaskChip, TaskTemplatePicker
     - teacher: AttendanceChildRow, CommentTemplateSheet, FeedbackTypePicker, WeeklySummaryForm
-- Phase P8 Level 2 Mobile progress (source-verified 2026-11-21):
+- Phase P8 Vault/Medical/Safety/Finance/Reports Mobile progress (source-verified 2026-11-21):
   - `VaultRepository.getDocumentCategories()`, `MedicalRepository.getHealthRecordTypes()`,
     `SafetyRepository.getSafeZoneTypes()`, and `FinanceRepository.getFinanceCategories()` expose
     demo/live GetMasters-backed lookup methods.
@@ -14528,7 +14507,7 @@ No hardcoded option arrays are permitted in live mode. Demo mode inline arrays a
 | Child | PARTIALLY IMPLEMENTED IN SOURCE | `ChildRepository.ts` now exposes `TaskType` / `TaskStatus` lookup hooks and maps live task completions/feedback acknowledgement payloads to the documented contracts; `ChildDetailScreen.tsx` now consumes both lookup lists as live child-task timeline filters | No browser/live visual verification yet; task-type filtering is constrained by current child task metadata because the existing source does not expose a dedicated task-type GUID/code on the task timeline DTO |
 | Elder | PARTIALLY IMPLEMENTED IN SOURCE | Calendar-event lookup hook added; appreciation payload aligned to live feedback contract; `ElderHomeScreen.tsx` now consumes `CalendarEventType` as live elder timeline filters | No browser/live visual verification yet; demo event-type lookup arrays still remain |
 | Reports | PARTIALLY IMPLEMENTED IN SOURCE | `ReportsRepository.ts` lookup hooks added; `WeeklyDigestScreen.tsx` now consumes `TaskType` and `CalendarEventType` as live report-focus filters | No browser/live visual verification yet; lookup filtering currently operates on the existing digest text payload shape |
-| Level 2 (Vault/Medical/Safety/Finance) | PENDING | None for this Phase 5 slice | MasterDataCodes / seeds / screen wiring still pending |
+| Vault/Medical/Safety/Finance/Reports (Vault/Medical/Safety/Finance) | PENDING | None for this Phase 5 slice | MasterDataCodes / seeds / screen wiring still pending |
 
   Each repository method that populates a dropdown or lookup list must be updated to call
   `POST /api/GetMasters`. Once integrated and verified, ALL hardcoded/mock arrays for that
@@ -14590,24 +14569,8 @@ No hardcoded option arrays are permitted in live mode. Demo mode inline arrays a
 
   Rule: Remove per module, never bulk. Only remove after live verification is complete for that module.
 
-  Removal checklist per module (check off after live integration is verified):
-
-  [ ] AttendanceRepository.ts     — remove ALL hardcoded attendance status arrays
-  [ ] TaskRepository.ts           — remove ALL hardcoded task type / status arrays
-  [ ] TaskCompletionRepository.ts — remove ALL hardcoded task status arrays
-  [ ] FeedbackRepository.ts       — remove ALL hardcoded feedback rating arrays
-  [ ] RewardRepository.ts         — remove ALL hardcoded reward type / coin type arrays
-  [ ] CalendarRepository.ts       — remove ALL hardcoded event type arrays
-  [ ] NotificationRepository.ts   — remove ALL hardcoded notification type arrays
-  [ ] FamilyRepository.ts         — remove ALL hardcoded role / plan arrays
-  [ ] AdminRepository.ts          — remove ALL hardcoded plan arrays
-  [ ] ChildRepository.ts          — remove ALL hardcoded type / status arrays
-  [ ] ElderRepository.ts          — remove ALL hardcoded event type arrays
-  [ ] ReportsRepository.ts        — remove ALL hardcoded type arrays
-  [ ] VaultRepository.ts          — remove after Level 2 DocumentCategory MasterDataCodes seeded
-  [ ] MedicalRepository.ts        — remove after Level 2 HealthRecordType MasterDataCodes seeded
-  [ ] SafetyRepository.ts         — remove after Level 2 SafeZoneType MasterDataCodes seeded
-  [ ] FinanceRepository.ts        — remove after Level 2 FinanceCategory MasterDataCodes seeded
+  Per-module removal status is tracked in the Tracker: the "Verify <module> on the live API" items FF-074 to FF-088
+  (acceptance: "no hardcoded lookup arrays left in <Repository>.ts").
 
   Verification gate before removal:
   - `POST /api/GetMasters { masterDataCode: "X" }` returns correct items in Postman
@@ -14620,7 +14583,7 @@ No hardcoded option arrays are permitted in live mode. Demo mode inline arrays a
 
 ### 22.22 — SINGLE API RESPONSE STANDARD — AUDIT & ENFORCE (IMPLEMENTED 2026-06-18)
 
-**Source:** Flow_Change.md pattern. FamilyFirst standard: `ApiResponse<T>` everywhere.
+**Source:** reference-architecture analysis of 2026-05-31 (absorbed here; the analysis file is deleted). FamilyFirst standard: `ApiResponse<T>` everywhere.
 
 **Confirmed state (source-verified 2026-06-18):**
 - Backend controller audit completed across `FamilyFirst.API/Controllers/`.
@@ -14724,7 +14687,7 @@ If the selected branch references a missing table, SQL Server raises Msg 208 (`I
   - `tblPlan` → `007_SeedPlans.sql` (4 rows)
   - `tblPermission` → `078_SeedPermissions.sql` (5 rows)
   - `tblRole` → `079_SeedRoles.sql` (6 rows)
-  - `tblModule` → `080_SeedModules.sql` (10 Level 1 module rows)
+  - `tblModule` → `080_SeedModules.sql` (10 core module rows)
   - Lookup tables → `093_SeedLookupTables.sql`
     - `TaskType` (5)
     - `TaskStatus` (5)
@@ -14891,7 +14854,7 @@ As a senior architect principle — no repeated code across features.
 
 ---
 
-### 22.30 — IMPLEMENTATION ORDER (Phase-based, dependency-ordered)
+### 22.30 — P13A Test Gate, and Where Work Status Lives
 
 **P13A backend regression gate.** `FamilyFirst.Tests` is included in `FamilyFirst.sln`.
 The xUnit suite exercises the service and HTTP error-mapping rules for attendance, feedback,
@@ -14906,117 +14869,9 @@ LocalDB database provisioned by `API/Docs/Task/RunAllScripts.ps1`. Set
 `dotnet test API/FamilyFirst.sln`. The SQL cases are explicitly skipped when the variable is unset.
 The Mobile test and lint gates and the screen-by-screen audit are tracked separately as P13B and P13C.
 
-Status: IN PROGRESS. Phase 0 standard read completed. Foundation items 22.22, 22.23, 22.24, 22.26,
-22.27, and 22.28 are implemented. Item 22.29 is partially implemented in source with REUSE-03 complete
-on 2026-06-18. Item 22.25 is source-verified but still runtime `[VERIFY]`
-pending SQL Server execution. Phase 2 has started with 22.2 `AuthService`, 22.3 `FamilyService` /
-`UserService`, 22.4 dashboard methods, 22.5 attendance services, 22.6 task/child services,
-22.7 feedback services, 22.8 rewards/coin services, 22.9 calendar services, 22.10 notification services,
-22.11 admin configuration services implemented in source, and 22.12 document vault partially implemented
-in source on 2026-06-18. Remaining phase gates still require the documented
-verification steps, including GetMasters Postman validation and module-by-module exit checks.
-Full backend build verification completed on 2026-06-18: `dotnet build FamilyFirst.sln`
-passed with 0 warnings and 0 errors after resolving the pre-existing `FamilyAdminService`
-compile failures and nullable warnings in `ReminderDeliveryWorker`.
-React Phase 5 has now advanced beyond the initial attendance slice: Attendance, Rewards,
-Calendar, Family, Admin, and Feedback all have source-verified repository/screen integration
-work in place; Tasks, Task Completion, Notifications, Elder, and Reports have source-verified
-repository lookup hooks at minimum; Child remains pending; live visual verification is still
-required before any module can be marked complete.
-
-**Full audit 2026-11-20:** the complete verified pending list and the phase-wise Codex execution plan (P0–P13)
-live in `API/Docs/Task/FamilyFirst_Audit_Codex_Plan.md`. That file supersedes the phase order below for all remaining work.
-Next free SQL script number at audit time: `105` (087 intentionally absent — not required).
-
----
-
-#### PHASE 0 — STANDARDS AUDIT (No code — verification only)
-
-  0.1  Re-read `New API Format.txt` — confirm all rules before any code work begins
-  0.2  Single API response audit (22.22):
-       → Backend: verified in source 2026-06-18
-       → React: verified in source 2026-06-18; `npx tsc --noEmit` passed
-  0.3  React inline path pre-audit (22.29 REUSE-03):
-       → Completed in source 2026-06-18: repository endpoints now resolve through `MasterApiReference.ts`
-  EXIT GATE: Audit complete. Issues documented. Proceed to Phase 1.
-
----
-
-#### PHASE 1 — BACKEND FOUNDATION (Blocks all module-wise backend work)
-
-  1.1  GetMastersRequestValidator (22.23) — create FluentValidation validator
-  1.2  IErrorCodeService in GetMastersAsync (22.24) — replace 2 hardcoded strings
-  1.3  DB seed data verification (22.25) — verify all 13 static lookup tables have data
-  1.4  Cross-cutting services — all 21 backend services (22.1):
-         CC-01: IApiLogService → all 20 remaining services
-         CC-02: IPermissionService → all write-operation services
-         CC-03: IErrorCodeService → all 21 services
-         CC-04: IMasterDataResolver → all services with GUID inputs
-  EXIT GATE: `dotnet build` → 0 errors.
-             `POST /api/GetMasters { masterDataCode: "TaskType" }` returns rows in Postman.
-
----
-
-#### PHASE 2 — BACKEND MODULE-WISE (Sections 22.2 → 22.16, dependency order)
-
-  2.1   Auth           — Section 22.2  (AuthService)  [IMPLEMENTED 2026-06-17]
-  2.2   Family & User  — Section 22.3  (FamilyService, UserService)  [IMPLEMENTED IN SOURCE 2026-06-17]
-  2.3   Dashboard      — Section 22.4  (dashboard methods)  [IMPLEMENTED IN SOURCE 2026-06-17]
-  2.4   Attendance     — Section 22.5  (AttendanceService, CommentTemplateService)  [IMPLEMENTED IN SOURCE 2026-06-17]
-  2.5   Tasks          — Section 22.6  (TaskService, ChildService)  [IMPLEMENTED IN SOURCE 2026-06-17]
-  2.6   Feedback       — Section 22.7  (FeedbackService)  [IMPLEMENTED IN SOURCE 2026-06-17]
-  2.7   Rewards        — Section 22.8  (RewardService, CoinService)  [IMPLEMENTED IN SOURCE 2026-06-17]
-  2.8   Calendar       — Section 22.9  (CalendarService)  [IMPLEMENTED IN SOURCE 2026-06-17]
-  2.9   Notifications  — Section 22.10 (NotificationService, NotificationPreferenceService)  [IMPLEMENTED IN SOURCE 2026-06-17]
-  2.10  Admin          — Section 22.11 (AdminService, FamilyAdminService, TeacherService)  [IMPLEMENTED IN SOURCE 2026-06-17]
-  2.11  Level 2        — Sections 22.12–22.16 (Vault, Medical, Safety, Finance, Reports)
-  EXIT GATE (after each): `dotnet build` → 0 errors + primary endpoint verified in Postman.
-
----
-
-#### PHASE 3 — ENUM & DB EXTENSIONS (Sections 22.17, 22.18)
-
-  3.1  Add Level 2 values to `FamilyFirstModule` enum (22.17)
-  3.2  Add Level 2 codes to `MasterDataCodes` enum (22.18)
-  3.3  Write seed scripts: tblModule, tblRolePermission, tblMasterData rows for Level 2
-  EXIT GATE: `dotnet build` → 0 errors. Seed scripts execute with 0 FK violations.
-
----
-
-#### PHASE 4 — REACT FOUNDATION (Blocks all React module work)
-
-  4.1  `src/core/network/apiTypes.ts` — shared TypeScript interfaces (22.26)
-  4.2  `MasterApiReference.ts` — add GetMasters entry (22.27)
-  4.3  `src/core/repositories/MasterDataRepository.ts` — shared `getMasters()` (22.28)
-  4.4  Fix all inline API path strings identified in Phase 0.3 → move to MasterApiReference.ts
-  4.5  Extract any other 3+ repeated patterns into shared utilities (22.29 REUSE-01, REUSE-02)
-  EXIT GATE: `tsc --noEmit` → 0 errors.
-             `getMasters('TaskType')` live call returns items. No inline paths remain.
-
----
-
-#### PHASE 5 — REACT MODULE-WISE INTEGRATION (Sections 22.19, 22.20)
-
-  Per module: Integrate GetMasters → verify → remove ALL hardcoded/dummy data → next module.
-  No leftover mock arrays after each module is complete.
-
-  5.1   Attendance   — TASK-REACT-01 → verify → GMAS-02 full cleanup [PARTIALLY IMPLEMENTED IN SOURCE 2026-06-18]
-  5.2   Tasks        — TASK-REACT-02 → verify → GMAS-02 full cleanup [PARTIALLY IMPLEMENTED IN SOURCE 2026-06-19]
-  5.3   Feedback     — TASK-REACT-03 → verify → GMAS-02 full cleanup [PARTIALLY IMPLEMENTED IN SOURCE 2026-06-19]
-  5.4   Rewards      — TASK-REACT-04 → verify → GMAS-02 full cleanup [PARTIALLY IMPLEMENTED IN SOURCE 2026-06-18]
-  5.5   Calendar     — TASK-REACT-05 → verify → GMAS-02 full cleanup [PARTIALLY IMPLEMENTED IN SOURCE 2026-06-18]
-  5.6   Notifications — TASK-REACT-06 → verify → GMAS-02 full cleanup [PARTIALLY IMPLEMENTED IN SOURCE 2026-06-19]
-  5.7   Family       — TASK-REACT-07 → verify → GMAS-02 full cleanup [PARTIALLY IMPLEMENTED IN SOURCE 2026-06-18]
-  5.8   Admin        — TASK-REACT-08 → verify → GMAS-02 full cleanup [PARTIALLY IMPLEMENTED IN SOURCE 2026-06-18]
-  5.9   Child        — TASK-REACT-09 → verify → GMAS-02 full cleanup [PARTIALLY IMPLEMENTED IN SOURCE 2026-06-19; screen consumer added]
-  5.10  Elder        — TASK-REACT-10 → verify → GMAS-02 full cleanup [PARTIALLY IMPLEMENTED IN SOURCE 2026-06-19; screen consumer added]
-  5.11  Reports      — TASK-REACT-15 → verify → GMAS-02 full cleanup [PARTIALLY IMPLEMENTED IN SOURCE 2026-06-19; screen consumer added]
-  5.12  Level 2      — TASK-REACT-11 to 14 (after Phase 3 Level 2 seeds complete)
-
-  EXIT GATE (after each module):
-    `tsc --noEmit` → 0 errors
-    Live API dropdown verified in browser
-    All hardcoded/dummy arrays for that module removed — zero leftover mock data
+Work order, phases and status: tracked only in the Tracker (sprints S1–S6 and the backlog). The 2026-11-20 audit plan and its P0–P13 phase list
+were folded into Tracker items and then deleted (decision `Tracker/knowledge/decisions/2026-12-06-single-source.md`).
+Next free SQL script number: `127` (scripts 001–126 exist; 087 intentionally absent — not required). Verified 2026-12-06.
 
 ---
 

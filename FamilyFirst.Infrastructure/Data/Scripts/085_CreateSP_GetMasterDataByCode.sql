@@ -29,7 +29,7 @@ GO
 -------------------------------------------------------------------------------------------------------------
 -- Version   Author                     Date           Remarks
 -------------------------------------------------------------------------------------------------------------
--- 1.0       Claude Project AI Engineer 01 Jun 2026    Creation — all FamilyFirst L1 tables
+-- 1.0       Claude Project AI Engineer 01 Jun 2026    Creation — all FamilyFirst core tables
 -- 1.1       Claude Project AI Engineer 01 Jun 2026    All codes route to dedicated tables
 -- 1.2       Claude Project AI Engineer 01 Jun 2026    Removed inline fallback — dedicated tables only
 -------------------------------------------------------------------------------------------------------------

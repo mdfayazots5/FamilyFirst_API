@@ -486,7 +486,7 @@ public sealed class FamilyAdminService : IFamilyAdminService
         return (weekStart, weekStart.AddDays(7));
     }
 
-    // ── Level 2 Admin Config ──────────────────────────────────────────────────
+    // ── Advanced Admin Config ──────────────────────────────────────────────────
 
     public async Task<StorageConfigDto> GetStorageConfigAsync(
         Guid currentUserId, Guid familyId, CancellationToken cancellationToken)
@@ -673,7 +673,7 @@ public sealed class FamilyAdminService : IFamilyAdminService
         return await GetFinancePrivacyConfigAsync(currentUserId, familyId, cancellationToken);
     }
 
-    // ── L2 private helpers ────────────────────────────────────────────────────
+    // ── Vault/Medical/Safety/Finance/Reports private helpers ────────────────────────────────────────────────────
 
     private async Task<VaultFamilySettings> GetVaultSettingsOrDefaultsAsync(
         Guid familyId, long familyInternalId, CancellationToken cancellationToken) =>

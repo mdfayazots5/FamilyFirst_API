@@ -1,8 +1,8 @@
 -- ============================================================
 -- Script  : 110_SeedRolePermissions_Level2.sql
--- Purpose : Seed tblRolePermission for the 5 Level 2 modules.
+-- Purpose : Seed tblRolePermission for the 5 Vault/Medical/Safety/Finance/Reports modules.
 --           Source of truth: ProjectOverview.md §18.3
---           "Level 2 — Module Access" matrix + §18.2 data scope rules.
+--           "Module Access" matrix + §18.2 data scope rules.
 --
 -- Role IDs:       SA=1, FA=2, PA=3, CH=4, TE=5, EL=6
 -- Module IDs:     VAULT=11, MEDICAL=12, SAFETY=13, FINANCE=14, REPORTS=15
@@ -17,11 +17,11 @@
 -- Safety — SOS trigger                     : C ✓                       → C: CU (SOS trigger only — BAL enforced)
 -- Finance — consent & data view            : FA ✓ (CFO), P own         → FA/P: V
 -- Finance — manage transactions            : FA ✓, P own               → FA: CU+D, P: CU (own only — BAL enforced)
--- Level 2 Reports                          : FA ✓, P ✓                 → FA/P: V
+-- Reports                          : FA ✓, P ✓                 → FA/P: V
 --
 -- SuperAdmin (1) receives NO rows on modules 11–15. Absolute rule (§18.2):
 --   SuperAdmin cannot view Document Vault, Medical, Location or Finance data.
---   Level 2 Reports matrix row also shows SuperAdmin as "—".
+--   Reports matrix row also shows SuperAdmin as "—".
 -- Teacher (5) receives NO rows on modules 11–15 (matrix shows "—" everywhere).
 --
 -- [VERIFY] Rows not stated explicitly in the matrix (derived — confirm with Product):

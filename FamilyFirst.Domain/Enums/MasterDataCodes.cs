@@ -31,8 +31,8 @@ public enum MasterDataCodes
     NotificationType        = 18,
     OTPType                 = 19,
 
-    // ── Level 2 lookup tables (111_CreateLookupTables_Level2.sql) ───────────
-    // Lookup <Entity>Code values equal the values persisted today by the L2 entities
+    // ── Vault/Medical/Safety/Finance/Reports lookup tables (111_CreateLookupTables_Level2.sql) ───────────
+    // Lookup <Entity>Code values equal the values persisted today by the Vault/Medical/Safety/Finance/Reports entities
     // (DocumentCategory enum names; HealthRecordEventType / SafeZoneType / FinanceCategory constants).
     DocumentCategory        = 20,
     HealthRecordType        = 21,

@@ -98,7 +98,7 @@ public static class DependencyInjection
         // Reusable BAL-internal GUID → INT PK resolver (wraps uspGetMasterDataByCodeInternal)
         services.AddScoped<IMasterDataResolver, MasterDataResolver>();
 
-        // Foundation services — Phase A (Flow_Change_Analysis.md)
+        // Foundation services — Phase A (logging, error codes, permissions, master data; see ProjectOverview §19.8, §22.1)
         services.AddSingleton<IApiLogService, ApiLogService>();   // Singleton: fire-and-forget, stateless
         services.AddScoped<IErrorCodeService, ErrorCodeService>();
         services.AddScoped<IPermissionService, PermissionService>();

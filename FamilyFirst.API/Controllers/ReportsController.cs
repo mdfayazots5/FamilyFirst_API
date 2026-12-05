@@ -80,7 +80,7 @@ public sealed class ReportsController : ControllerBase
         CancellationToken cancellationToken) =>
         GetAttendanceSummary(GetTokenFamilyId(), childId, fromDate, toDate, cancellationToken);
 
-    // ── Level 2 endpoints ──────────────────────────────────────────────────────
+    // ── Vault/Medical/Safety/Finance/Reports endpoints ──────────────────────────────────────────────────────
 
     [HttpGet("families/{familyId:guid}/reports/monthly")]
     public async Task<ActionResult<ApiResponse<MonthlyFamilyReportDto>>> GetMonthlyFamilyReport(

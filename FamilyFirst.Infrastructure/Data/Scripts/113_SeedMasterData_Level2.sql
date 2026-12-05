@@ -1,6 +1,6 @@
 -- ============================================================
 -- Script  : 113_SeedMasterData_Level2.sql
--- Purpose : Register the 4 Level 2 MasterDataCode pointer rows in tblMasterData.
+-- Purpose : Register the 4 Vault/Medical/Safety/Finance MasterDataCode pointer rows in tblMasterData.
 --           MasterDataCode MUST exactly equal the MasterDataCodes enum name
 --           (FamilyFirst.Domain/Enums/MasterDataCodes.cs 20–23) — the API
 --           calls the SPs with Enum.ToString().
@@ -17,7 +17,7 @@ SELECT
     source.MasterDataName, source.MasterDataCode, 0, source.MasterCodeSpName,
     source.SortOrder, 1, 1, 0, GETDATE(), N'System'
 FROM (VALUES
-    -- Level 2 simple lookup tables (created in 111_CreateLookupTables_Level2.sql)
+    -- Vault/Medical/Safety/Finance/Reports simple lookup tables (created in 111_CreateLookupTables_Level2.sql)
     (N'tblDocumentCategory',    N'DocumentCategory',    NULL, 20),
     (N'tblHealthRecordType',    N'HealthRecordType',    NULL, 21),
     (N'tblSafeZoneType',        N'SafeZoneType',        NULL, 22),

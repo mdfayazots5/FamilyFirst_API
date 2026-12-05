@@ -21,7 +21,7 @@ public sealed class ReportService : IReportService
     private readonly ITaskItemRepository _taskItemRepository;
     private readonly IWeeklyDigestArchiveRepository _archiveRepository;
     private readonly IErrorCodeService _errorCodeService;
-    // Level 2 dependencies — all registered in DependencyInjection.cs (required since R5)
+    // Vault/Medical/Safety/Finance/Reports dependencies — all registered in DependencyInjection.cs (required since R5)
     private readonly IVaultDocumentRepository _vaultDocumentRepository;
     private readonly IMedicalRepository        _medicalRepository;
     private readonly ICoinTransactionRepository _coinTransactionRepository;
@@ -272,7 +272,7 @@ public sealed class ReportService : IReportService
                     childFeedback.Length));
         }
 
-        // Level 2 — health + document sections (gracefully omitted when modules absent)
+        // health + document sections (gracefully omitted when modules absent)
         IReadOnlyCollection<ExpiringDocumentItemDto>? expiringDocs = null;
         IReadOnlyCollection<HealthReminderItemDto>?   healthReminders = null;
 
@@ -599,7 +599,7 @@ public sealed class ReportService : IReportService
         return referenceDate.AddDays(-dayOffset);
     }
 
-    // ── Level 2 public methods ─────────────────────────────────────────────────
+    // ── Vault/Medical/Safety/Finance/Reports public methods ─────────────────────────────────────────────────
 
     public async Task<MonthlyFamilyReportDto> GetMonthlyFamilyReportAsync(
         Guid currentUserId, Guid familyId, int? year, int? month, CancellationToken cancellationToken)
@@ -1070,7 +1070,7 @@ public sealed class ReportService : IReportService
         }
     }
 
-    // ── Level 2 private helpers ────────────────────────────────────────────────
+    // ── Vault/Medical/Safety/Finance/Reports private helpers ────────────────────────────────────────────────
 
     private async Task<IReadOnlyCollection<HealthReminderItemDto>> BuildHealthRemindersAsync(
         Guid familyId, CancellationToken cancellationToken)
@@ -1168,7 +1168,7 @@ public sealed class ReportService : IReportService
         return string.Join(", ", parts) + ".";
     }
 
-    // §18.3 "Level 2 Reports: FA ✓, P ✓" — both roles, and the DB matrix (Reports View) must agree.
+    // §18.3 "Reports: FA ✓, P ✓" — both roles, and the DB matrix (Reports View) must agree.
     // Fails closed when the permission service is not registered.
     private async Task<bool> IsReportReaderAsync(FamilyMember member, CancellationToken cancellationToken) =>
         member.Role is UserRole.Parent or UserRole.FamilyAdmin

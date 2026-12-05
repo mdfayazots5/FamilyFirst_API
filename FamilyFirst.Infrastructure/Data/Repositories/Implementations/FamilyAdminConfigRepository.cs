@@ -141,7 +141,7 @@ public sealed class FamilyAdminConfigRepository : IFamilyAdminConfigRepository
         await _dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    // ── Level 2 Admin Config ───────────────────────────────────────────────────
+    // ── Advanced Admin Config ───────────────────────────────────────────────────
 
     public Task<VaultFamilySettings?> GetVaultFamilySettingsAsync(Guid familyId, CancellationToken cancellationToken)
     {

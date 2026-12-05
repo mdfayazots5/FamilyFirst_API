@@ -1,9 +1,9 @@
 -- ============================================================
 -- Script  : 108_SeedModules_Level2.sql
--- Purpose : Seed tblModule with FamilyFirst's 5 Level 2 modules.
+-- Purpose : Seed tblModule with FamilyFirst's 5 Vault/Medical/Safety/Finance/Reports modules.
 --           ModuleId values match FamilyFirstModule enum values 11–15
 --           (FamilyFirst.Domain/Enums/FamilyFirstModule.cs).
---           Advanced Admin Configuration (L2) is NOT a separate module —
+--           Advanced Admin Configuration is NOT a separate module —
 --           it is governed by ADMIN (ModuleId 10).
 -- Depends : 069_CreateModule.sql, 080_SeedModules.sql
 -- Idempotent: MERGE on ModuleId — safe to re-run.

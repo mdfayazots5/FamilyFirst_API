@@ -5,7 +5,7 @@ GO
 -------------------------------------------------------------------------------------------------------------
 -- Created By       : Codex (P4)
 -- Date Created     : 21 Nov 2026
--- Description      : Seeds tblErrorCode messages 33–40 used by the Level 2 services (consent, share link,
+-- Description      : Seeds tblErrorCode messages 33–40 used by the Vault/Medical/Safety/Finance/Reports services (consent, share link,
 --                    emergency limit, health profile, concurrency, week start, date range, privacy tier). Idempotent.
 -- Usage            : sqlcmd -I -b -i 116_SeedErrorCodes_Level2.sql
 -- Input Parameters : NA
@@ -17,7 +17,7 @@ GO
 -- 1.1       FamilyFirst      21 Nov 2026    R8: added standard header block (no behaviour change)
 -------------------------------------------------------------------------------------------------------------
 
--- Seed database-driven messages used by the Level 2 services.
+-- Seed database-driven messages used by the Vault/Medical/Safety/Finance/Reports services.
 INSERT INTO dbo.tblErrorCode
     (ErrorCode, ErrorName, ReturnCode, ReturnMessage, LanguageId, DateCreated, CreatedBy)
 SELECT source.ErrorCode, source.ErrorName, source.ErrorCode, source.ReturnMessage, 1, GETUTCDATE(), N'System'

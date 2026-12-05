@@ -1,6 +1,6 @@
 -- ============================================================
 -- Script  : 112_SeedLookupTables_Level2.sql
--- Purpose : Seed the 4 Level 2 lookup tables created in
+-- Purpose : Seed the 4 Vault/Medical/Safety/Finance lookup tables created in
 --           111_CreateLookupTables_Level2.sql.
 --
 -- VALUE SOURCE — <Entity>Code MUST equal the value persisted today:

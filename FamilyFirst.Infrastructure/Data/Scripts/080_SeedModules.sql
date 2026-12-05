@@ -1,6 +1,6 @@
 -- ============================================================
 -- Script  : 080_SeedModules.sql
--- Purpose : Seed tblModule with FamilyFirst's 10 Level 1 modules.
+-- Purpose : Seed tblModule with FamilyFirst's 10 core modules.
 --           ModuleId values match the Module enum in FamilyFirstEnums.cs
 --           and the Build Phase order from CLAUDE.md.
 -- Depends : 069_CreateModule.sql

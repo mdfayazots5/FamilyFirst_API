@@ -8,7 +8,7 @@ GO
 -- Description      : Returns the user-facing error/success message for a given error code integer.
 --                    Called in the finally block of every service method instead of returning
 --                    hardcoded strings. Supports future multilingual messages via @LanguageId.
---                    Level 1: @LanguageId = 1 (English) only.
+--                    core: @LanguageId = 1 (English) only.
 --                    If ErrorCode is not found, returns a generic technical error message.
 -- Usage            : EXEC dbo.uspGetErrorCodeById @ErrorCode = 7, @LanguageId = 1
 -- Input Parameters : @ErrorCode  — the integer error code (matches ErrorCode enum in FamilyFirstEnums.cs)

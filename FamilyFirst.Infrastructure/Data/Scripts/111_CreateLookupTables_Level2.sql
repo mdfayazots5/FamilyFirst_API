@@ -1,14 +1,14 @@
 -- ============================================================
 -- Script  : 111_CreateLookupTables_Level2.sql
--- Purpose : Create the 4 Level 2 simple lookup tables that back the
---           Level 2 MasterDataCodes (FamilyFirst.Domain/Enums/MasterDataCodes.cs):
+-- Purpose : Create the 4 Vault/Medical/Safety/Finance simple lookup tables that back the
+--           Vault/Medical/Safety/Finance/Reports MasterDataCodes (FamilyFirst.Domain/Enums/MasterDataCodes.cs):
 --             tblDocumentCategory  → DocumentCategory  (20)
 --             tblHealthRecordType  → HealthRecordType  (21)
 --             tblSafeZoneType      → SafeZoneType      (22)
 --             tblFinanceCategory   → FinanceCategory   (23)
 --           Structure is identical to 092_CreateLookupTables.sql.
 --           <Entity>Code holds the EXACT value persisted today by the
---           Level 2 entities (C# enum name / string constant), so the
+--           Vault/Medical/Safety/Finance/Reports entities (C# enum name / string constant), so the
 --           service layer can map GUID → Code without schema changes.
 -- Depends : None
 -- Idempotent: OBJECT_ID guard — safe to re-run.

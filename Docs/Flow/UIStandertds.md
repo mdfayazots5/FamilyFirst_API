@@ -1,6 +1,6 @@
 # FamilyFirst — UI Design System
 **Version 4.0 — Premium Mobile-First Design System**
-**Applies to: ALL 85 screens (Level 1 + Level 2) — No screen is exempt**
+**Applies to: ALL 85 screens (all modules) — No screen is exempt**
 **Codex must read this entire file before touching any UI file. No exceptions.**
 
 ---

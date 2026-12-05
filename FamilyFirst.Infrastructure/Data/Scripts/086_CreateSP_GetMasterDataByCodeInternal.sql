@@ -23,7 +23,7 @@ GO
 -------------------------------------------------------------------------------------------------------------
 -- Version   Author                     Date           Remarks
 -------------------------------------------------------------------------------------------------------------
--- 1.0       Claude Project AI Engineer 01 Jun 2026    Creation — all FamilyFirst L1 tables
+-- 1.0       Claude Project AI Engineer 01 Jun 2026    Creation — all FamilyFirst core tables
 -- 1.1       Claude Project AI Engineer 01 Jun 2026    All codes route to dedicated tables; no fallback
 -------------------------------------------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE dbo.uspGetMasterDataByCodeInternal

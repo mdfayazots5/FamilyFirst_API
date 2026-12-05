@@ -31,7 +31,7 @@ public interface IReportService
         DateOnly? toDate,
         CancellationToken cancellationToken);
 
-    // ── Level 2 extensions ────────────────────────────────────────────────────
+    // ── Vault/Medical/Safety/Finance/Reports extensions ────────────────────────────────────────────────────
 
     Task<MonthlyFamilyReportDto> GetMonthlyFamilyReportAsync(
         Guid currentUserId,
