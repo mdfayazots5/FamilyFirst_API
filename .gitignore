@@ -39,6 +39,10 @@ ScaffoldingReadMe.txt
 # dotenv environment variables file
 .env
 
+# Machine-local API runtime settings
+/FamilyFirst.API/appsettings.json
+/FamilyFirst.API/appsettings.*.json
+
 # Others
 ~$*
 *~
