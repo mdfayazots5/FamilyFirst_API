@@ -140,8 +140,8 @@ public sealed class SqlServerRulesTests
         };
     }
 
-    private static SqlOtpStore CreateOtpStore() => new(new ConfigurationBuilder().AddInMemoryCollection(
-        new Dictionary<string, string?> { ["ConnectionStrings:SqlServer"] = ConnectionString() }).Build());
+    private static SqlOtpStore CreateOtpStore() => new(new FamilyFirstDatabase(new ConfigurationBuilder().AddInMemoryCollection(
+        new Dictionary<string, string?> { ["ConnectionStrings:SqlServer"] = ConnectionString() }).Build()));
 
     private static string ConnectionString() => SqlTestDatabase.ConnectionString();
 

@@ -52,7 +52,7 @@ public sealed class PostgreSqlDatabaseTests
 
         db.Database.IsNpgsql().Should().BeTrue();
         _ = await db.Plans.AsNoTracking().Take(1).ToArrayAsync();
-        _ = await db.TeacherFeedbacks.AsNoTracking().Take(1).ToArrayAsync();
+        _ = await db.TeacherFeedback.AsNoTracking().Take(1).ToArrayAsync();
 
         var data = scope.ServiceProvider.GetRequiredService<IStaticDataRepository>();
         var roles = await data.GetMasterDataByCodeAsync(new GetMastersRequest { MasterDataCode = "Role" }, 0, default);
