@@ -4,9 +4,7 @@ using FamilyFirst.Application.DTOs.StaticData;
 using FamilyFirst.Application.Services.Interfaces;
 using FamilyFirst.Domain.Enums;
 using FamilyFirst.Infrastructure.Services;
-using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -14,7 +12,7 @@ using Microsoft.Extensions.Logging;
 namespace FamilyFirst.Infrastructure.Data.BackgroundServices;
 
 public sealed class CacheWarmupService(
-    IConfiguration configuration, IServiceScopeFactory scopeFactory, IMemoryCache cache, StartupCache startupCache,
+    FamilyFirstDatabase database, IServiceScopeFactory scopeFactory, IMemoryCache cache, StartupCache startupCache,
     ILogger<CacheWarmupService> logger) : IHostedService
 {
     // R5: configuration (error codes, permissions, API methods, regex) is reloaded on this interval, so DB edits to
@@ -87,14 +85,26 @@ public sealed class CacheWarmupService(
 
     private async Task<(int Errors, int Permissions, int Methods, int Patterns, IReadOnlyList<string> MasterCodes)> LoadConfigurationAsync(CancellationToken token)
     {
-        await using var connection = new SqlConnection(configuration.GetConnectionString("SqlServer"));
+        await using var connection = database.CreateConnection();
         await connection.OpenAsync(token);
-        await using var command = new SqlCommand("dbo.uspGetStartupCacheData", connection)
+        await using var transaction = database.IsPostgreSql ? await connection.BeginTransactionAsync(token) : null;
+        await using var command = database.CreateRoutine(connection, "dbo.uspGetStartupCacheData", 5);
+        if (database.IsPostgreSql)
         {
-            CommandType = CommandType.StoredProcedure,
-            CommandTimeout = 5
-        };
+            command.Transaction = transaction;
+            command.CommandType = CommandType.Text;
+            command.CommandText = """
+                CALL dbo.uspgetstartupcachedata();
+                FETCH ALL FROM error_codes;
+                FETCH ALL FROM role_permissions;
+                FETCH ALL FROM api_methods;
+                FETCH ALL FROM regular_expressions;
+                FETCH ALL FROM master_data_codes;
+                """;
+        }
         await using var reader = await command.ExecuteReaderAsync(token);
+        if (database.IsPostgreSql)
+            await reader.NextResultAsync(token);
         var generation = startupCache.Generation;
         var errors = 0;
         while (await reader.ReadAsync(token))
@@ -150,6 +160,11 @@ public sealed class CacheWarmupService(
             var code = reader.GetString(0);
             if (StaticMasterData.Contains(code))
                 masterCodes.Add(code);
+        }
+        if (transaction is not null)
+        {
+            await reader.DisposeAsync();
+            await transaction.CommitAsync(token);
         }
         return (errors, permissions.Values.Sum(grants => grants.Count), methods, patterns, masterCodes);
     }

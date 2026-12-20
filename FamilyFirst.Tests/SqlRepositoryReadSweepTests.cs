@@ -3,6 +3,7 @@ using FamilyFirst.Infrastructure.Data;
 using FluentAssertions;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace FamilyFirst.Tests;
 
@@ -16,7 +17,14 @@ public sealed class SqlRepositoryReadSweepTests
     private static readonly string[] ReadPrefixes = { "Get", "List", "Exists", "Count", "Search", "Is", "Has", "Find" };
 
     [SqlServerFact]
-    public async Task Every_read_only_repository_method_translates_and_matches_the_schema()
+    public Task Every_read_only_repository_method_translates_and_matches_the_schema() => SweepAsync(() =>
+        new FamilyFirstDbContext(new DbContextOptionsBuilder<FamilyFirstDbContext>()
+            .UseSqlServer(SqlTestDatabase.ConnectionString()).Options));
+
+    [PostgreSqlFact]
+    public Task Every_read_only_repository_method_translates_on_PostgreSql() => SweepAsync(PostgreSqlTestDatabase.CreateContext);
+
+    private static async Task SweepAsync(Func<FamilyFirstDbContext> createContext)
     {
         var repositoryTypes = typeof(FamilyFirstDbContext).Assembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false } && t.Name.EndsWith("Repository", StringComparison.Ordinal)
@@ -33,8 +41,7 @@ public sealed class SqlRepositoryReadSweepTests
                                      && typeof(Task).IsAssignableFrom(m.ReturnType) && !m.IsGenericMethodDefinition))
             {
                 if (!TryBuildArguments(method, out var args)) continue;
-                await using var db = new FamilyFirstDbContext(
-                    new DbContextOptionsBuilder<FamilyFirstDbContext>().UseSqlServer(SqlTestDatabase.ConnectionString()).Options);
+                await using var db = createContext();
                 var repository = Activator.CreateInstance(type, db)!;
                 invoked++;
                 try
@@ -64,6 +71,8 @@ public sealed class SqlRepositoryReadSweepTests
         {
             InvalidOperationException ioe when ioe.Message.Contains("could not be translated", StringComparison.Ordinal) => true,
             SqlException sql when sql.Number is 207 or 208 or 4104 => true, // invalid column / object / multi-part id
+            NpgsqlException or InvalidCastException => true,
+            ArgumentException argument when argument.Message.Contains("PostgreSQL", StringComparison.Ordinal) => true,
             _ => false
         };
     }

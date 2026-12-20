@@ -1,7 +1,6 @@
 using FamilyFirst.Application.Common.Models;
 using FamilyFirst.Application.Services.Interfaces;
 using FamilyFirst.Domain.Entities;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace FamilyFirst.Infrastructure.Data.Repositories.Implementations;
@@ -60,7 +59,7 @@ public sealed class MedicalRepository : IMedicalRepository
         {
             await AddAsync(profile, cancellationToken);
         }
-        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
+        catch (DbUpdateException exception) when (FamilyFirstCommandParameters.IsUniqueViolation(exception.InnerException))
         {
             _dbContext.Entry(profile).State = EntityState.Detached;
             var existing = await QueryProfiles().SingleOrDefaultAsync(

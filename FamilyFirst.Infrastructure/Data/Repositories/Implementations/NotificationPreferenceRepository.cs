@@ -1,6 +1,5 @@
 using FamilyFirst.Application.Services.Interfaces;
 using FamilyFirst.Domain.Entities;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace FamilyFirst.Infrastructure.Data.Repositories.Implementations;
@@ -28,7 +27,7 @@ public sealed class NotificationPreferenceRepository : INotificationPreferenceRe
             await _dbContext.SaveChangesAsync(cancellationToken);
             return preference;
         }
-        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
+        catch (DbUpdateException exception) when (FamilyFirstCommandParameters.IsUniqueViolation(exception.InnerException))
         {
             _dbContext.Entry(preference).State = EntityState.Detached;
             var existing = await QueryPreferences()

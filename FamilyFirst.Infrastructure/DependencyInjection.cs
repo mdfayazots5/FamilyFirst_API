@@ -17,17 +17,9 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("SqlServer");
-
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            throw new InvalidOperationException("Connection string 'SqlServer' is missing.");
-        }
-
-        services.AddDbContext<FamilyFirstDbContext>(options =>
-            options.UseSqlServer(
-                connectionString,
-                sqlOptions => sqlOptions.EnableRetryOnFailure()));
+        var database = new FamilyFirstDatabase(configuration);
+        services.AddSingleton(database);
+        services.AddDbContext<FamilyFirstDbContext>(database.Configure);
 
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IFamilyService, FamilyService>();

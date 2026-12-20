@@ -118,6 +118,28 @@ public sealed class FamilyFirstDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(FamilyFirstDbContext).Assembly);
+        if (Database.IsNpgsql())
+        {
+            modelBuilder.HasDefaultSchema("dbo");
+
+            var utc = new Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>(
+                value => FamilyFirstDatabase.AsUtc(value), value => value);
+            foreach (var entity in modelBuilder.Model.GetEntityTypes())
+            foreach (var property in entity.GetProperties())
+            {
+                if (property.ClrType == typeof(DateTime) || property.ClrType == typeof(DateTime?))
+                    property.SetValueConverter(utc);
+                var defaultSql = property.GetDefaultValueSql();
+                if (defaultSql == "NEWID()")
+                    property.SetDefaultValueSql("gen_random_uuid()");
+                else if (defaultSql == "GETDATE()")
+                    property.SetDefaultValueSql("statement_timestamp()");
+            }
+
+            modelBuilder.Entity<Plan>().Property(plan => plan.PriceMonthly).HasColumnType("numeric(19,4)");
+            modelBuilder.Entity<WeeklyDigestArchive>().Property(archive => archive.DigestContentJson).HasColumnType("text");
+            modelBuilder.Entity<TeacherFeedback>().Property(feedback => feedback.IsEditable).HasComputedColumnSql();
+        }
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)

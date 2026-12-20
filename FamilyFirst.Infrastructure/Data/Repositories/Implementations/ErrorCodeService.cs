@@ -2,9 +2,7 @@ using System.Data;
 using FamilyFirst.Application.Services.Interfaces;
 using FamilyFirst.Domain.Enums;
 using FamilyFirst.Infrastructure.Services;
-using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Caching.Memory;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace FamilyFirst.Infrastructure.Data.Repositories.Implementations;
@@ -23,15 +21,14 @@ namespace FamilyFirst.Infrastructure.Data.Repositories.Implementations;
 /// </summary>
 public sealed class ErrorCodeService : IErrorCodeService
 {
-    private readonly string _connectionString;
+    private readonly FamilyFirstDatabase _database;
     private readonly ILogger<ErrorCodeService> _logger;
     private readonly IMemoryCache _cache;
     private readonly StartupCache _startupCache;
 
-    public ErrorCodeService(IConfiguration configuration, ILogger<ErrorCodeService> logger, IMemoryCache cache, StartupCache startupCache)
+    public ErrorCodeService(FamilyFirstDatabase database, ILogger<ErrorCodeService> logger, IMemoryCache cache, StartupCache startupCache)
     {
-        _connectionString = configuration.GetConnectionString("SqlServer")
-            ?? throw new InvalidOperationException("Connection string 'SqlServer' is missing.");
+        _database = database;
         _logger = logger;
         _cache = cache;
         _startupCache = startupCache;
@@ -71,18 +68,15 @@ public sealed class ErrorCodeService : IErrorCodeService
 
         try
         {
-            await using var connection = new SqlConnection(_connectionString);
+            await using var connection = _database.CreateConnection();
             await connection.OpenAsync(cancellationToken);
 
-            await using var command = new SqlCommand("dbo.uspGetErrorCodeById", connection)
-            {
-                CommandType    = CommandType.StoredProcedure,
-                CommandTimeout = 5
-            };
+            await using var command = _database.CreateRoutine(connection, "dbo.uspGetErrorCodeById", 5);
 
-            command.Parameters.Add("@ErrorCode",  SqlDbType.Int).Value = errorCodeInt;
-            command.Parameters.Add("@LanguageId", SqlDbType.Int).Value = languageId;
+            command.AddInput("@ErrorCode", SqlDbType.Int, errorCodeInt);
+            command.AddInput("@LanguageId", SqlDbType.Int, languageId);
 
+            _database.PrepareRoutine(command);
             await using var reader = await command.ExecuteReaderAsync(CommandBehavior.SingleRow, cancellationToken);
 
             if (await reader.ReadAsync(cancellationToken))

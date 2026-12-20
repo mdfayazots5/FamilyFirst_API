@@ -1,7 +1,5 @@
 using System.Data;
 using FamilyFirst.Application.Services.Interfaces;
-using Microsoft.Data.SqlClient;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace FamilyFirst.Infrastructure.Data.Repositories.Implementations;
@@ -14,13 +12,12 @@ namespace FamilyFirst.Infrastructure.Data.Repositories.Implementations;
 /// </summary>
 public sealed class ApiLogService : IApiLogService
 {
-    private readonly string _connectionString;
+    private readonly FamilyFirstDatabase _database;
     private readonly ILogger<ApiLogService> _logger;
 
-    public ApiLogService(IConfiguration configuration, ILogger<ApiLogService> logger)
+    public ApiLogService(FamilyFirstDatabase database, ILogger<ApiLogService> logger)
     {
-        _connectionString = configuration.GetConnectionString("SqlServer")
-            ?? throw new InvalidOperationException("Connection string 'SqlServer' is missing.");
+        _database = database;
         _logger = logger;
     }
 
@@ -59,24 +56,21 @@ public sealed class ApiLogService : IApiLogService
         string? ipAddress,
         string? createdBy)
     {
-        await using var connection = new SqlConnection(_connectionString);
+        await using var connection = _database.CreateConnection();
         await connection.OpenAsync();
 
-        await using var command = new SqlCommand("dbo.uspInsertAPILog", connection)
-        {
-            CommandType    = CommandType.StoredProcedure,
-            CommandTimeout = 10
-        };
+        await using var command = _database.CreateRoutine(connection, "dbo.uspInsertAPILog", 10);
 
-        command.Parameters.Add("@APIMethodId",     SqlDbType.BigInt).Value       = apiMethodId > 0 ? apiMethodId : DBNull.Value;
-        command.Parameters.Add("@MethodName",      SqlDbType.NVarChar, 256).Value = methodName;
-        command.Parameters.Add("@RequestJSON",     SqlDbType.NVarChar, -1).Value  = requestJson    is null ? DBNull.Value : requestJson;
-        command.Parameters.Add("@ResponseJSON",    SqlDbType.NVarChar, -1).Value  = responseJson   is null ? DBNull.Value : responseJson;
-        command.Parameters.Add("@Token",           SqlDbType.NVarChar, 2048).Value = DBNull.Value;
-        command.Parameters.Add("@CreatedByUserId", SqlDbType.BigInt).Value        = createdByUserId > 0 ? createdByUserId : DBNull.Value;
-        command.Parameters.Add("@IPAddress",       SqlDbType.NVarChar, 64).Value  = ipAddress      is null ? DBNull.Value : ipAddress;
-        command.Parameters.Add("@CreatedBy",       SqlDbType.NVarChar, 128).Value = createdBy      is null ? DBNull.Value : createdBy;
+        command.AddInput("@APIMethodId", SqlDbType.BigInt, apiMethodId > 0 ? apiMethodId : DBNull.Value);
+        command.AddInput("@MethodName", SqlDbType.NVarChar, methodName, 256);
+        command.AddInput("@RequestJSON", SqlDbType.NVarChar, requestJson    is null ? DBNull.Value : requestJson, -1);
+        command.AddInput("@ResponseJSON", SqlDbType.NVarChar, responseJson   is null ? DBNull.Value : responseJson, -1);
+        command.AddInput("@Token", SqlDbType.NVarChar, DBNull.Value, 2048);
+        command.AddInput("@CreatedByUserId", SqlDbType.BigInt, createdByUserId > 0 ? createdByUserId : DBNull.Value);
+        command.AddInput("@IPAddress", SqlDbType.NVarChar, ipAddress      is null ? DBNull.Value : ipAddress, 64);
+        command.AddInput("@CreatedBy", SqlDbType.NVarChar, createdBy      is null ? DBNull.Value : createdBy, 128);
 
+        _database.PrepareRoutine(command);
         await command.ExecuteNonQueryAsync();
 
         _logger.LogDebug("[ApiLogService] Log inserted for method {Method}", methodName);
