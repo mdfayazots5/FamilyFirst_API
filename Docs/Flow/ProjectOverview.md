@@ -10471,6 +10471,12 @@ No partial writes are possible.
 
 All 40 core scripts, in execution order.
 
+**Local PostgreSQL snapshot (FF-095, 2026-12-20).** The live SQL Server `FamilyFirstDB` was copied to `familyfirst` on local PostgreSQL 18.6. `FamilyFirst.Infrastructure/Data/PostgreSql/Import-FamilyFirst.ps1` imports the schema and data and verifies each base table before commit. `Routines.sql` contains the PostgreSQL equivalents for the 40 source routines. Use lowercase routine names, `SELECT` for result-set functions, and a transaction to fetch the five startup cache cursors after `CALL`. The API continues to use SQL Server.
+
+The PostgreSQL copy uses `timestamptz` with UTC and preserves original `datetime2` values that exceed microsecond precision in `migration.source_timestamp_precision`. Identity sequences resume from the source counters. Child rowversion is maintained by a trigger, and `tblTeacherFeedback` exposes its time-dependent `IsEditable` value through an updatable view. Both PostgreSQL master-data routines use the live singular `tblCustomAttendanceStatus` table. See FF-093 for the Coolzo conversion lessons and FF-095 for validation results.
+
+**Hosted Supabase schema (FF-097).** The `dbo` application schema and `migration` schema were deployed to the hosted PostgreSQL 17.12 `postgres` database with no rows. The hosted schema contains the 78 application tables, 133 validated foreign keys, and 40 application routines. PostgreSQL 17 search predicates use `ILIKE` with a deterministic ICU collation. Direct PostgreSQL access was verified with the Supabase CA and hostname verification. The FamilyFirst API currently uses the SQL Server provider.
+
 > Scripts 001–010 rewritten to New SQL Format (2026-05-31):
 > `tbl` prefix applied, BIGINT+GUID dual PK, BIGINT FK columns, full 18 audit columns.
 > Scripts 011–040 pending update (Batch 2+).
