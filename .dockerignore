@@ -1,0 +1,26 @@
+# Build output
+**/bin
+**/obj
+
+# Machine-local config and secrets: never bake these into an image
+**/appsettings.json
+**/appsettings.*.json
+**/.env
+**/.env.*
+**/*.user
+
+# Not needed to build the API
+.git
+.github
+.vs
+.vscode
+.agents
+.claude
+.continue
+Docs
+FamilyFirst.Tests
+Dockerfile
+.dockerignore
+.gitignore
+README.md
+skills-lock.json
