@@ -146,7 +146,7 @@ public sealed class RewardService : IRewardService
             .ToHashSet();
         var systemRewards = await _rewardRepository.ListSystemRewardsAsync(cancellationToken);
         var availableSystemTemplates = systemRewards
-            .Where(reward => !familyRewardMasterIds.Contains(reward.Id))
+            .Where(reward => reward.IsEnabled && !familyRewardMasterIds.Contains(reward.Id))
             .Select(reward => new RewardDto(
                 reward.Id,
                 null,
@@ -218,6 +218,11 @@ public sealed class RewardService : IRewardService
 
             if (familyCopy is null)
             {
+                if (!reward.IsEnabled)
+                {
+                    throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Not_Found, cancellationToken));
+                }
+
                 familyCopy = new Reward
                 {
                     FamilyId = member.FamilyId,
@@ -245,11 +250,6 @@ public sealed class RewardService : IRewardService
             var familyCopyResponse = ToDto(familyCopy);
             LogApiCall(nameof(UpdateFamilyRewardAsync), new { currentUserId, familyId, rewardId }, new { familyCopyResponse.RewardId, familyCopyResponse.IsEnabled });
             return familyCopyResponse;
-        }
-
-        if (reward.Family?.Id != familyId)
-        {
-            throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Not_Found, cancellationToken));
         }
 
         reward.RewardName = request.RewardName.Trim();
@@ -335,9 +335,25 @@ public sealed class RewardService : IRewardService
         Guid familyId,
         Guid? childId,
         RedemptionStatus? status,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? currentChildProfileId = null)
     {
-        await EnsureFamilyManagerAsync(currentUserId, familyId, cancellationToken);
+        var member = await EnsureFamilyMemberAsync(currentUserId, familyId, cancellationToken);
+
+        if (member.Role == UserRole.Child)
+        {
+            // A child sees only their own redemptions (child Rewards screen, Drift Entry 089).
+            if (!currentChildProfileId.HasValue || (childId.HasValue && childId.Value != currentChildProfileId.Value))
+            {
+                throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Permission_Denied, cancellationToken));
+            }
+
+            childId = currentChildProfileId;
+        }
+        else if (member.Role is not UserRole.Parent and not UserRole.FamilyAdmin)
+        {
+            throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Permission_Denied, cancellationToken));
+        }
 
         if (childId.HasValue)
         {
@@ -433,24 +449,21 @@ public sealed class RewardService : IRewardService
             }
 
             if (!resolvedRewardId.HasValue)
-            {
                 throw await CreateInvalidMasterDataExceptionAsync(cancellationToken);
-            }
+
+            var familyReward = await _rewardRepository.GetByIdForFamilyAsync(rewardId, familyInternalId, cancellationToken);
+            if (familyReward is not null)
+                return familyReward;
         }
 
-        return await _rewardRepository.GetByIdAsync(rewardId, cancellationToken)
+        return await _rewardRepository.GetSystemByIdAsync(rewardId, cancellationToken)
             ?? throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Not_Found, cancellationToken));
     }
 
     private async Task<RewardRedemption> GetRedemptionOrThrowAsync(Guid redemptionId, Guid familyId, CancellationToken cancellationToken)
     {
-        var redemption = await _rewardRedemptionRepository.GetByIdAsync(redemptionId, cancellationToken)
+        var redemption = await _rewardRedemptionRepository.GetByIdForFamilyAsync(redemptionId, await GetFamilyInternalIdAsync(familyId, cancellationToken), cancellationToken)
             ?? throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Not_Found, cancellationToken));
-
-        if (redemption.Family?.Id != familyId)
-        {
-            throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Not_Found, cancellationToken));
-        }
 
         return redemption;
     }
@@ -469,9 +482,9 @@ public sealed class RewardService : IRewardService
             throw await CreateInvalidMasterDataExceptionAsync(cancellationToken);
         }
 
-        var childProfile = await _childProfileRepository.GetByIdAsync(childProfileId, cancellationToken);
+        var childProfile = await _childProfileRepository.GetByIdForFamilyAsync(childProfileId, familyInternalId, cancellationToken);
 
-        if (childProfile is null || childProfile.Family?.Id != familyId)
+        if (childProfile is null)
         {
             throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Not_Found, cancellationToken));
         }

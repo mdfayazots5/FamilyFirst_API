@@ -39,6 +39,10 @@ ScaffoldingReadMe.txt
 # dotenv environment variables file
 .env
 
+# Machine-local API runtime settings
+/FamilyFirst.API/appsettings.json
+/FamilyFirst.API/appsettings.*.json
+
 # Others
 ~$*
 *~
@@ -55,3 +59,6 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# Visual Studio local state
+.vs/

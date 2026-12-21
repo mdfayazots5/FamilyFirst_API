@@ -22,7 +22,7 @@ public sealed class FamilyRepository : IFamilyRepository
     public Task<Plan?> GetPlanByIdAsync(int planId, CancellationToken cancellationToken)
     {
         return _dbContext.Plans
-            .SingleOrDefaultAsync(plan => plan.PlanId == planId && plan.IsActive, cancellationToken);
+            .SingleOrDefaultAsync(plan => plan.InternalId == planId && plan.IsActive, cancellationToken);
     }
 
     public Task<Family?> GetByIdAsync(Guid familyId, CancellationToken cancellationToken)
@@ -30,13 +30,6 @@ public sealed class FamilyRepository : IFamilyRepository
         return _dbContext.Families
             .Include(family => family.Plan)
             .SingleOrDefaultAsync(family => family.Id == familyId && family.IsActive, cancellationToken);
-    }
-
-    public Task<Family?> GetByJoinCodeAsync(string joinCode, CancellationToken cancellationToken)
-    {
-        return _dbContext.Families
-            .Include(family => family.Plan)
-            .SingleOrDefaultAsync(family => family.JoinCode == joinCode && family.IsActive, cancellationToken);
     }
 
     public Task<bool> ExistsByJoinCodeAsync(string joinCode, CancellationToken cancellationToken)

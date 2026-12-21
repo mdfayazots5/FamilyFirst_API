@@ -17,17 +17,9 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("SqlServer");
-
-        if (string.IsNullOrWhiteSpace(connectionString))
-        {
-            throw new InvalidOperationException("Connection string 'SqlServer' is missing.");
-        }
-
-        services.AddDbContext<FamilyFirstDbContext>(options =>
-            options.UseSqlServer(
-                connectionString,
-                sqlOptions => sqlOptions.EnableRetryOnFailure()));
+        var database = new FamilyFirstDatabase(configuration);
+        services.AddSingleton(database);
+        services.AddDbContext<FamilyFirstDbContext>(database.Configure);
 
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IFamilyService, FamilyService>();
@@ -85,8 +77,11 @@ public static class DependencyInjection
         services.AddScoped<IFinanceService, FinanceService>();
         services.AddScoped<IFinanceRepository, FinanceRepository>();
         services.AddScoped<IJwtTokenService, JwtTokenService>();
-        services.AddHttpClient<IOtpService, OtpService>();
-        services.AddHttpClient<IPushNotificationService, FcmPushNotificationService>();
+        // R5: bounded timeouts (default was 100 s). OTP is never retried (a retry could send a second SMS code);
+        // FCM retries once on transient failures inside FcmPushNotificationService.
+        services.AddHttpClient<IOtpService, OtpService>(client => client.Timeout = TimeSpan.FromSeconds(15));
+        services.AddSingleton<FcmCredentialCache>();
+        services.AddHttpClient<IPushNotificationService, FcmPushNotificationService>(client => client.Timeout = TimeSpan.FromSeconds(15));
 
         // Generic GetDataBySearch / GetDataByCode infrastructure
         services.AddScoped<IStaticDataRepository, StaticDataRepository>();
@@ -95,10 +90,21 @@ public static class DependencyInjection
         // Reusable BAL-internal GUID → INT PK resolver (wraps uspGetMasterDataByCodeInternal)
         services.AddScoped<IMasterDataResolver, MasterDataResolver>();
 
-        // Foundation services — Phase A (Flow_Change_Analysis.md)
+        // Foundation services — Phase A (logging, error codes, permissions, master data; see ProjectOverview §19.8, §22.1)
         services.AddSingleton<IApiLogService, ApiLogService>();   // Singleton: fire-and-forget, stateless
         services.AddScoped<IErrorCodeService, ErrorCodeService>();
         services.AddScoped<IPermissionService, PermissionService>();
+
+        services.AddScoped<IOtpStore, SqlOtpStore>();
+        // MSG91's legacy request URI carries credentials, recipient and OTP.
+        services.AddHttpClient(nameof(IOtpService)).RemoveAllLoggers();
+        services.AddScoped<IReportExportRepository, ReportExportRepository>();
+        services.AddScoped<IReportExportStorage, S3ReportExportStorage>();
+
+        services.AddMemoryCache();
+        services.AddSingleton<StartupCache>();
+        services.AddSingleton<IRegexRuleProvider>(provider => provider.GetRequiredService<StartupCache>());
+        services.AddHostedService<CacheWarmupService>();
 
         return services;
     }

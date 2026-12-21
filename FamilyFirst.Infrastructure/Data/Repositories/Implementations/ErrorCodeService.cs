@@ -1,8 +1,8 @@
 using System.Data;
 using FamilyFirst.Application.Services.Interfaces;
 using FamilyFirst.Domain.Enums;
-using Microsoft.Data.SqlClient;
-using Microsoft.Extensions.Configuration;
+using FamilyFirst.Infrastructure.Services;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 
 namespace FamilyFirst.Infrastructure.Data.Repositories.Implementations;
@@ -21,14 +21,23 @@ namespace FamilyFirst.Infrastructure.Data.Repositories.Implementations;
 /// </summary>
 public sealed class ErrorCodeService : IErrorCodeService
 {
-    private readonly string _connectionString;
+    private readonly FamilyFirstDatabase _database;
     private readonly ILogger<ErrorCodeService> _logger;
+    private readonly IMemoryCache _cache;
+    private readonly StartupCache _startupCache;
 
-    public ErrorCodeService(IConfiguration configuration, ILogger<ErrorCodeService> logger)
+    public ErrorCodeService(FamilyFirstDatabase database, ILogger<ErrorCodeService> logger, IMemoryCache cache, StartupCache startupCache)
     {
-        _connectionString = configuration.GetConnectionString("SqlServer")
-            ?? throw new InvalidOperationException("Connection string 'SqlServer' is missing.");
+        _database = database;
         _logger = logger;
+        _cache = cache;
+        _startupCache = startupCache;
+    }
+
+    public Task InvalidateAsync(FamilyFirstErrorCode code, int languageId = 1)
+    {
+        _startupCache.Invalidate(StartupCache.Error((int)code, languageId));
+        return Task.CompletedTask;
     }
 
     public async Task<string> GetMessageAsync(
@@ -46,24 +55,28 @@ public sealed class ErrorCodeService : IErrorCodeService
         CancellationToken cancellationToken = default)
     {
         var errorCodeInt = (int)code;
+        var generation = _startupCache.Generation;
+        var key = StartupCache.Error(errorCodeInt, languageId);
+        if (_cache.TryGetValue(key, out (int ReturnCode, string ReturnMessage) cached))
+        {
+            _logger.LogDebug("Error code cache hit. Code={Code} Language={Language}", errorCodeInt, languageId);
+            return cached;
+        }
 
         _logger.LogDebug("[{Service}] Step 1 — Calling uspGetErrorCodeById. Code={Code} Language={Lang}",
             nameof(ErrorCodeService), errorCodeInt, languageId);
 
         try
         {
-            await using var connection = new SqlConnection(_connectionString);
+            await using var connection = _database.CreateConnection();
             await connection.OpenAsync(cancellationToken);
 
-            await using var command = new SqlCommand("dbo.uspGetErrorCodeById", connection)
-            {
-                CommandType    = CommandType.StoredProcedure,
-                CommandTimeout = 5
-            };
+            await using var command = _database.CreateRoutine(connection, "dbo.uspGetErrorCodeById", 5);
 
-            command.Parameters.Add("@ErrorCode",  SqlDbType.Int).Value = errorCodeInt;
-            command.Parameters.Add("@LanguageId", SqlDbType.Int).Value = languageId;
+            command.AddInput("@ErrorCode", SqlDbType.Int, errorCodeInt);
+            command.AddInput("@LanguageId", SqlDbType.Int, languageId);
 
+            _database.PrepareRoutine(command);
             await using var reader = await command.ExecuteReaderAsync(CommandBehavior.SingleRow, cancellationToken);
 
             if (await reader.ReadAsync(cancellationToken))
@@ -79,6 +92,7 @@ public sealed class ErrorCodeService : IErrorCodeService
                 _logger.LogDebug("[{Service}] Step 2 — Message retrieved. Code={Code} Message={Msg}",
                     nameof(ErrorCodeService), errorCodeInt, returnMessage);
 
+                _startupCache.Remember(generation, key, (returnCode, returnMessage));
                 return (returnCode, returnMessage);
             }
         }

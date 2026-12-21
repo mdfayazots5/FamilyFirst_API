@@ -5,10 +5,11 @@ namespace FamilyFirst.Application.Services.Interfaces;
 /// <summary>
 /// Reads error/success messages from tblErrorCode via uspGetErrorCodeById.
 /// Called in the finally block of every service method instead of returning hardcoded strings.
-/// Supports future multilingual messages via languageId (Level 1: always English = 1).
+/// Supports future multilingual messages via languageId (always English = 1).
 /// </summary>
 public interface IErrorCodeService
 {
+    Task InvalidateAsync(FamilyFirstErrorCode code, int languageId = 1);
     /// <summary>
     /// Returns the user-facing message for a given error code.
     /// Falls back to a generic technical message if the code is not found in DB.

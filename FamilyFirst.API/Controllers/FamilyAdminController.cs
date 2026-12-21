@@ -116,7 +116,7 @@ public sealed class FamilyAdminController : ControllerBase
         return Ok(ApiResponse<bool>.Success(deleted, "Attendance status deleted."));
     }
 
-    // ── Level 2 Admin Config ───────────────────────────────────────────────────
+    // ── Advanced Admin Config ───────────────────────────────────────────────────
 
     [HttpGet("storage")]
     public async Task<ActionResult<ApiResponse<StorageConfigDto>>> GetStorageConfig(

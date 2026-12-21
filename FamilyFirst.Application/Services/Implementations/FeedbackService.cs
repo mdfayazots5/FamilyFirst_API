@@ -113,11 +113,31 @@ public sealed class FeedbackService : IFeedbackService
         bool? isAcknowledged,
         int pageNumber,
         int pageSize,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? currentChildProfileId = null)
     {
         var member = await EnsureFamilyMemberAsync(currentUserId, familyId, cancellationToken);
 
-        if (member.Role is not UserRole.Parent and not UserRole.Teacher)
+        if (member.Role is UserRole.Child or UserRole.Elder)
+        {
+            // Child / Elder may read Appreciation notes only (family board, Drift Entry 089):
+            // a Child sees only notes about themselves; an Elder sees the family's (read-only).
+            if (feedbackType != FeedbackType.Appreciation)
+            {
+                throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Permission_Denied, cancellationToken));
+            }
+
+            if (member.Role == UserRole.Child)
+            {
+                if (!currentChildProfileId.HasValue || (childId.HasValue && childId.Value != currentChildProfileId.Value))
+                {
+                    throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Permission_Denied, cancellationToken));
+                }
+
+                childId = currentChildProfileId;
+            }
+        }
+        else if (member.Role is not UserRole.Parent and not UserRole.FamilyAdmin and not UserRole.Teacher)
         {
             throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Permission_Denied, cancellationToken));
         }
@@ -159,7 +179,7 @@ public sealed class FeedbackService : IFeedbackService
         var member = await EnsureFamilyMemberAsync(currentUserId, familyId, cancellationToken);
         var feedback = await GetFamilyFeedbackOrThrowAsync(feedbackId, familyId, cancellationToken);
 
-        if (member.Role == UserRole.Parent)
+        if (member.Role is UserRole.Parent or UserRole.FamilyAdmin)
         {
             var response = ToDto(feedback);
             LogApiCall(nameof(GetFeedbackAsync), new { currentUserId, familyId, feedbackId }, new { response.FeedbackId });
@@ -277,7 +297,7 @@ public sealed class FeedbackService : IFeedbackService
     {
         var member = await EnsureFamilyMemberAsync(currentUserId, familyId, cancellationToken);
 
-        if (member.Role != UserRole.Parent)
+        if (member.Role is not UserRole.Parent and not UserRole.FamilyAdmin)
         {
             throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Permission_Denied, cancellationToken));
         }
@@ -310,13 +330,8 @@ public sealed class FeedbackService : IFeedbackService
         Guid familyId,
         CancellationToken cancellationToken)
     {
-        var feedback = await _feedbackRepository.GetByIdAsync(feedbackId, cancellationToken)
+        var feedback = await _feedbackRepository.GetByIdForFamilyAsync(feedbackId, await GetFamilyInternalIdAsync(familyId, cancellationToken), cancellationToken)
             ?? throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Not_Found, cancellationToken));
-
-        if (feedback.Family?.Id != familyId)
-        {
-            throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Not_Found, cancellationToken));
-        }
 
         return feedback;
     }
@@ -454,9 +469,9 @@ public sealed class FeedbackService : IFeedbackService
             throw await CreateInvalidMasterDataExceptionAsync(cancellationToken);
         }
 
-        var child = await _childProfileRepository.GetByIdAsync(childId, cancellationToken);
+        var child = await _childProfileRepository.GetByIdForFamilyAsync(childId, familyInternalId, cancellationToken);
 
-        if (child is null || child.Family?.Id != familyId)
+        if (child is null)
         {
             throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Not_Found, cancellationToken));
         }
@@ -504,10 +519,10 @@ public sealed class FeedbackService : IFeedbackService
             return null;
         }
 
-        var session = await _attendanceSessionRepository.GetByIdAsync(sessionId.Value, cancellationToken)
+        var session = await _attendanceSessionRepository.GetByIdForFamilyAsync(sessionId.Value, await GetFamilyInternalIdAsync(familyId, cancellationToken), cancellationToken)
             ?? throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Not_Found, cancellationToken));
 
-        if (session.Family?.Id != familyId || !session.IsActive)
+        if (!session.IsActive)
         {
             throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Not_Found, cancellationToken));
         }

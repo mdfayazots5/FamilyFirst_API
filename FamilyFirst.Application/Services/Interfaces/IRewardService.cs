@@ -55,7 +55,8 @@ public interface IRewardService
         Guid familyId,
         Guid? childId,
         RedemptionStatus? status,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        Guid? currentChildProfileId = null);
 
     Task<RedemptionDto> ReviewRedemptionAsync(
         Guid currentUserId,
@@ -68,6 +69,10 @@ public interface IRewardService
 public interface IRewardRepository
 {
     Task<Reward?> GetByIdAsync(Guid rewardId, CancellationToken cancellationToken);
+
+    Task<Reward?> GetByIdForFamilyAsync(Guid id, long familyId, CancellationToken cancellationToken);
+
+    Task<Reward?> GetSystemByIdAsync(Guid id, CancellationToken cancellationToken);
 
     Task<Reward?> GetFamilyCopyByMasterRewardIdAsync(Guid familyId, Guid masterRewardId, CancellationToken cancellationToken);
 
@@ -83,6 +88,8 @@ public interface IRewardRepository
 public interface IRewardRedemptionRepository
 {
     Task<RewardRedemption?> GetByIdAsync(Guid redemptionId, CancellationToken cancellationToken);
+
+    Task<RewardRedemption?> GetByIdForFamilyAsync(Guid id, long familyId, CancellationToken cancellationToken);
 
     Task<RewardRedemption?> GetPendingByChildAndRewardAsync(Guid childProfileId, Guid rewardId, CancellationToken cancellationToken);
 

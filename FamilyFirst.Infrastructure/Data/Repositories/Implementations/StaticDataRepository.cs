@@ -1,28 +1,31 @@
 using System.Data;
+using System.Data.Common;
 using FamilyFirst.Application.DTOs.StaticData;
 using FamilyFirst.Application.Services.Interfaces;
 using FamilyFirst.Domain.Enums;
-using Microsoft.Data.SqlClient;
-using Microsoft.Extensions.Configuration;
+using FamilyFirst.Infrastructure.Services;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 
 namespace FamilyFirst.Infrastructure.Data.Repositories.Implementations;
 
 public sealed class StaticDataRepository : IStaticDataRepository
 {
-    private readonly string _connectionString;
+    private readonly FamilyFirstDatabase _database;
     private readonly IMasterDataResolver _masterDataResolver;
     private readonly ILogger<StaticDataRepository> _logger;
+    private readonly IMemoryCache _cache;
 
     public StaticDataRepository(
-        IConfiguration configuration,
+        FamilyFirstDatabase database,
         IMasterDataResolver masterDataResolver,
-        ILogger<StaticDataRepository> logger)
+        ILogger<StaticDataRepository> logger,
+        IMemoryCache cache)
     {
-        _connectionString = configuration.GetConnectionString("SqlServer")
-            ?? throw new InvalidOperationException("Connection string 'SqlServer' is missing.");
+        _database = database;
         _masterDataResolver = masterDataResolver;
         _logger = logger;
+        _cache = cache;
     }
 
     public async Task<string?> GetStoredProcedureNameAsync(
@@ -30,18 +33,14 @@ public sealed class StaticDataRepository : IStaticDataRepository
         string methodName,
         CancellationToken cancellationToken)
     {
-        await using var connection = new SqlConnection(_connectionString);
+        await using var connection = _database.CreateConnection();
         await connection.OpenAsync(cancellationToken);
 
-        await using var command = new SqlCommand("dbo.uspGetStaticAPITemplateByModuleCode", connection)
-        {
-            CommandType = CommandType.StoredProcedure
-        };
-        command.Parameters.Add("@ModuleCode", SqlDbType.NVarChar, 64).Value =
-            string.IsNullOrWhiteSpace(moduleCode) ? DBNull.Value : moduleCode;
-        command.Parameters.Add("@MethodName", SqlDbType.NVarChar, 256).Value =
-            string.IsNullOrWhiteSpace(methodName) ? DBNull.Value : methodName;
+        await using var command = _database.CreateRoutine(connection, "dbo.uspGetStaticAPITemplateByModuleCode");
+        command.AddInput("@ModuleCode", SqlDbType.NVarChar, string.IsNullOrWhiteSpace(moduleCode) ? DBNull.Value : moduleCode, 64);
+        command.AddInput("@MethodName", SqlDbType.NVarChar, string.IsNullOrWhiteSpace(methodName) ? DBNull.Value : methodName, 256);
 
+        _database.PrepareRoutine(command);
         var result = await command.ExecuteScalarAsync(cancellationToken);
 
         return result is DBNull || result is null ? null : result.ToString();
@@ -52,7 +51,7 @@ public sealed class StaticDataRepository : IStaticDataRepository
         StaticSpParameters parameters,
         CancellationToken cancellationToken)
     {
-        await using var connection = new SqlConnection(_connectionString);
+        await using var connection = _database.CreateConnection();
         await connection.OpenAsync(cancellationToken);
 
         await using var command = BuildSpCommand(connection, spName, parameters);
@@ -60,6 +59,7 @@ public sealed class StaticDataRepository : IStaticDataRepository
         var items = new List<IReadOnlyDictionary<string, object?>>();
         var totalCount = 0;
 
+        _database.PrepareRoutine(command);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
         while (await reader.ReadAsync(cancellationToken))
@@ -94,11 +94,12 @@ public sealed class StaticDataRepository : IStaticDataRepository
         StaticSpParameters parameters,
         CancellationToken cancellationToken)
     {
-        await using var connection = new SqlConnection(_connectionString);
+        await using var connection = _database.CreateConnection();
         await connection.OpenAsync(cancellationToken);
 
         await using var command = BuildSpCommand(connection, spName, parameters);
 
+        _database.PrepareRoutine(command);
         await using var reader = await command.ExecuteReaderAsync(CommandBehavior.SingleRow, cancellationToken);
 
         if (!await reader.ReadAsync(cancellationToken))
@@ -157,26 +158,28 @@ public sealed class StaticDataRepository : IStaticDataRepository
         long familyId,
         CancellationToken cancellationToken)
     {
-        await using var connection = new SqlConnection(_connectionString);
+        var cacheable = request.IsPublished && request.LanguageId == 1 &&
+            string.IsNullOrWhiteSpace(request.Code) && string.IsNullOrWhiteSpace(request.SearchWord) &&
+            StaticMasterData.Contains(request.MasterDataCode);
+        var key = StartupCache.Master(request.MasterDataCode);
+        if (cacheable && _cache.TryGetValue(key, out IReadOnlyCollection<MasterDataItemDto>? cached) && cached is not null)
+            return cached;
+
+        await using var connection = _database.CreateConnection();
         await connection.OpenAsync(cancellationToken);
 
-        await using var command = new SqlCommand("dbo.uspGetMasterDataByCode", connection)
-        {
-            CommandType    = CommandType.StoredProcedure,
-            CommandTimeout = 15
-        };
+        await using var command = _database.CreateRoutine(connection, "dbo.uspGetMasterDataByCode", 15);
 
-        command.Parameters.Add("@MasterDataCode", SqlDbType.NVarChar, 64).Value  = request.MasterDataCode;
-        command.Parameters.Add("@Code",           SqlDbType.NVarChar, 64).Value  =
-            string.IsNullOrWhiteSpace(request.Code) ? DBNull.Value : (object)request.Code.Trim();
-        command.Parameters.Add("@SearchWord",     SqlDbType.NVarChar, 256).Value =
-            string.IsNullOrWhiteSpace(request.SearchWord) ? DBNull.Value : (object)request.SearchWord.Trim();
-        command.Parameters.Add("@IsPublished",    SqlDbType.Bit).Value            = request.IsPublished;
-        command.Parameters.Add("@LanguageId",     SqlDbType.Int).Value            = request.LanguageId;
-        command.Parameters.Add("@FamilyId",       SqlDbType.BigInt).Value         = familyId;
+        command.AddInput("@MasterDataCode", SqlDbType.NVarChar, request.MasterDataCode, 64);
+        command.AddInput("@Code", SqlDbType.NVarChar, string.IsNullOrWhiteSpace(request.Code) ? DBNull.Value : (object)request.Code.Trim(), 64);
+        command.AddInput("@SearchWord", SqlDbType.NVarChar, string.IsNullOrWhiteSpace(request.SearchWord) ? DBNull.Value : (object)request.SearchWord.Trim(), 256);
+        command.AddInput("@IsPublished", SqlDbType.Bit, request.IsPublished);
+        command.AddInput("@LanguageId", SqlDbType.Int, request.LanguageId);
+        command.AddInput("@FamilyId", SqlDbType.BigInt, familyId);
 
         var items = new List<MasterDataItemDto>();
 
+        _database.PrepareRoutine(command);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
 
         while (await reader.ReadAsync(cancellationToken))
@@ -198,31 +201,26 @@ public sealed class StaticDataRepository : IStaticDataRepository
         _logger.LogDebug("[{Repo}] uspGetMasterDataByCode Code={Code} returned {Count} rows",
             nameof(StaticDataRepository), request.MasterDataCode, items.Count);
 
-        return items.AsReadOnly();
+        var result = items.AsReadOnly();
+        if (cacheable)
+            _cache.Set(key, result, StartupCache.Lifetime);
+        return result;
     }
 
-    private static SqlCommand BuildSpCommand(SqlConnection connection, string spName, StaticSpParameters p)
+    private DbCommand BuildSpCommand(DbConnection connection, string spName, StaticSpParameters p)
     {
-        var command = new SqlCommand(spName, connection)
-        {
-            CommandType    = CommandType.StoredProcedure,
-            CommandTimeout = 30
-        };
+        var command = _database.CreateRoutine(connection, spName, 30);
 
-        command.Parameters.Add("@FamilyId",   SqlDbType.BigInt).Value    = p.FamilyId;
-        command.Parameters.Add("@UserId",      SqlDbType.BigInt).Value    = p.UserId;
-        command.Parameters.Add("@RoleId",      SqlDbType.Int).Value       = p.RoleId;
-        command.Parameters.Add("@Id",          SqlDbType.NVarChar, 64).Value  =
-            string.IsNullOrWhiteSpace(p.Id) ? DBNull.Value : p.Id;
-        command.Parameters.Add("@SearchWord",  SqlDbType.NVarChar, 256).Value =
-            p.SearchWord is null ? DBNull.Value : p.SearchWord;
-        command.Parameters.Add("@FromDate",    SqlDbType.DateTime2).Value =
-            p.FromDate.HasValue ? p.FromDate.Value : DBNull.Value;
-        command.Parameters.Add("@ToDate",      SqlDbType.DateTime2).Value =
-            p.ToDate.HasValue ? p.ToDate.Value : DBNull.Value;
-        command.Parameters.Add("@PageNumber",  SqlDbType.Int).Value       = p.PageNumber;
-        command.Parameters.Add("@PageSize",    SqlDbType.Int).Value       = p.PageSize;
-        command.Parameters.Add("@LanguageId",  SqlDbType.Int).Value       = p.LanguageId;
+        command.AddInput("@FamilyId", SqlDbType.BigInt, p.FamilyId);
+        command.AddInput("@UserId", SqlDbType.BigInt, p.UserId);
+        command.AddInput("@RoleId", SqlDbType.Int, p.RoleId);
+        command.AddInput("@Id", SqlDbType.NVarChar, string.IsNullOrWhiteSpace(p.Id) ? DBNull.Value : p.Id, 64);
+        command.AddInput("@SearchWord", SqlDbType.NVarChar, p.SearchWord is null ? DBNull.Value : p.SearchWord, 256);
+        command.AddInput("@FromDate", SqlDbType.DateTime2, p.FromDate.HasValue ? p.FromDate.Value : DBNull.Value);
+        command.AddInput("@ToDate", SqlDbType.DateTime2, p.ToDate.HasValue ? p.ToDate.Value : DBNull.Value);
+        command.AddInput("@PageNumber", SqlDbType.Int, p.PageNumber);
+        command.AddInput("@PageSize", SqlDbType.Int, p.PageSize);
+        command.AddInput("@LanguageId", SqlDbType.Int, p.LanguageId);
 
         return command;
     }

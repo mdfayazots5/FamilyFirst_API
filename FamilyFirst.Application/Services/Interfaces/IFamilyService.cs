@@ -12,12 +12,6 @@ public interface IFamilyService
 
     Task<FamilyDto> UpdateFamilyAsync(Guid currentUserId, Guid familyId, UpdateFamilyRequest request, CancellationToken cancellationToken);
 
-    Task<string> GetJoinCodeAsync(Guid currentUserId, Guid familyId, CancellationToken cancellationToken);
-
-    Task<string> RegenerateJoinCodeAsync(Guid currentUserId, Guid familyId, CancellationToken cancellationToken);
-
-    Task<FamilyMemberDto> JoinFamilyAsync(Guid currentUserId, JoinFamilyRequest request, CancellationToken cancellationToken);
-
     Task<IReadOnlyCollection<FamilyMemberDto>> ListMembersAsync(Guid currentUserId, Guid familyId, CancellationToken cancellationToken);
 
     Task<FamilyMemberDto> AddMemberAsync(Guid currentUserId, Guid familyId, AddMemberRequest request, CancellationToken cancellationToken);
@@ -25,6 +19,8 @@ public interface IFamilyService
     Task<FamilyMemberDto> UpdateMemberAsync(Guid currentUserId, Guid familyId, Guid memberId, UpdateMemberRequest request, CancellationToken cancellationToken);
 
     Task<bool> RemoveMemberAsync(Guid currentUserId, Guid familyId, Guid memberId, CancellationToken cancellationToken);
+
+    Task<bool> SetMemberPinAsync(Guid currentUserId, Guid familyId, Guid memberId, SetMemberPinRequest request, CancellationToken cancellationToken);
 
     Task<FamilyDashboardDto> GetDashboardAsync(Guid currentUserId, Guid familyId, CancellationToken cancellationToken);
 }
@@ -36,8 +32,6 @@ public interface IFamilyRepository
     Task<Plan?> GetPlanByIdAsync(int planId, CancellationToken cancellationToken);
 
     Task<Family?> GetByIdAsync(Guid familyId, CancellationToken cancellationToken);
-
-    Task<Family?> GetByJoinCodeAsync(string joinCode, CancellationToken cancellationToken);
 
     Task<bool> ExistsByJoinCodeAsync(string joinCode, CancellationToken cancellationToken);
 
@@ -52,6 +46,8 @@ public interface IFamilyMemberRepository
 {
     Task<FamilyMember?> GetByIdAsync(Guid memberId, CancellationToken cancellationToken);
 
+    Task<FamilyMember?> GetByIdForFamilyAsync(Guid id, long familyId, CancellationToken cancellationToken);
+
     Task<FamilyMember?> GetActiveByFamilyAndUserAsync(Guid familyId, Guid userId, CancellationToken cancellationToken);
 
     Task<FamilyMember?> GetPrimaryActiveMembershipForUserAsync(Guid userId, CancellationToken cancellationToken);
@@ -61,6 +57,10 @@ public interface IFamilyMemberRepository
     Task<int> CountActiveByRoleAsync(Guid familyId, UserRole role, CancellationToken cancellationToken);
 
     Task AddAsync(FamilyMember familyMember, CancellationToken cancellationToken);
+
+    Task AddWithRoleProfileAsync(FamilyMember familyMember, ChildProfile? childProfile, TeacherProfile? teacherProfile, CancellationToken cancellationToken);
+
+    Task UpdateWithRoleProfileAsync(FamilyMember familyMember, ChildProfile? childProfile, TeacherProfile? teacherProfile, CancellationToken cancellationToken);
 
     Task UpdateAsync(FamilyMember familyMember, CancellationToken cancellationToken);
 }

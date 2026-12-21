@@ -11,9 +11,6 @@ namespace FamilyFirst.Application.Services.Implementations;
 public sealed class AuthService : IAuthService
 {
     private const int RefreshTokenExpiryDays = 30;
-    private const int PinHashIterations = 100_000;
-    private const int PinSaltBytes = 16;
-    private const int PinHashBytes = 32;
 
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
@@ -98,6 +95,12 @@ public sealed class AuthService : IAuthService
         }
         else
         {
+            if (!user.IsActive)
+            {
+                var inactiveMsg = await _errorCodeService.GetMessageAsync(FamilyFirstErrorCode.Invalid_User, cancellationToken: cancellationToken);
+                throw new UnauthorizedAccessException(inactiveMsg);
+            }
+
             user.IsPhoneVerified = true;
             user.LastLoginAt = DateTime.UtcNow;
             await _userRepository.UpdateAsync(user, cancellationToken);
@@ -201,12 +204,22 @@ public sealed class AuthService : IAuthService
         var user = await _userRepository.GetByIdAsync(request.UserId, cancellationToken)
             ?? throw new UnauthorizedAccessException(invalidPinMsg);
 
-        if (string.IsNullOrWhiteSpace(user.PinHash) || !VerifyPin(request.Pin, user.PinHash))
+        await EnsureNotLockedOutAsync(user, cancellationToken);
+
+        // Business rules 11/12: PIN sign-in is for Child and Elder members only (no OTP bypass for adults).
+        var membership = await _familyMemberRepository.GetPrimaryActiveMembershipForUserAsync(user.Id, cancellationToken);
+        if (!user.IsActive || membership is null || membership.Role is not (UserRole.Child or UserRole.Elder))
         {
             throw new UnauthorizedAccessException(invalidPinMsg);
         }
 
-        user.LastLoginAt = DateTime.UtcNow;
+        if (string.IsNullOrWhiteSpace(user.PinHash) || !VerifyPin(request.Pin, user.PinHash))
+        {
+            await RegisterFailedLoginAsync(user, cancellationToken);
+            throw new UnauthorizedAccessException(invalidPinMsg);
+        }
+
+        MarkSuccessfulLogin(user);
         await _userRepository.UpdateAsync(user, cancellationToken);
 
         var pinResponse = await CreateAuthResponseAsync(user, UserRole.Child.ToString(), cancellationToken);
@@ -241,7 +254,6 @@ public sealed class AuthService : IAuthService
             tokenContext?.Role ?? FindClaimValue(principal, ClaimTypes.Role) ?? FindClaimValue(principal, "role"),
             claimFamilyId ?? tokenContext?.FamilyId,
             TryGetGuidClaim(principal, "familyMemberId") ?? tokenContext?.FamilyMemberId,
-            FindClaimValue(principal, "planCode") ?? tokenContext?.PlanCode,
             TryGetGuidClaim(principal, "childProfileId") ?? tokenContext?.ChildProfileId,
             TryGetGuidClaim(principal, "teacherProfileId") ?? tokenContext?.TeacherProfileId,
             tokenContext?.AssignedChildIds ?? ParseGuidArrayClaim(FindClaimValue(principal, "assignedChildIds")));
@@ -282,6 +294,33 @@ public sealed class AuthService : IAuthService
         };
     }
 
+    // Credential lockout (R2): 5 consecutive failed PIN/password attempts lock the account for 15 minutes.
+    public const int MaxFailedLoginAttempts = 5;
+    public static readonly TimeSpan LoginLockoutDuration = TimeSpan.FromMinutes(15);
+
+    private async Task EnsureNotLockedOutAsync(User user, CancellationToken cancellationToken)
+    {
+        if (user.LockoutUntil is { } lockedUntil && lockedUntil > DateTime.UtcNow)
+        {
+            var msg = await _errorCodeService.GetMessageAsync(FamilyFirstErrorCode.Account_Locked, cancellationToken: cancellationToken);
+            throw new TooManyRequestsException(FamilyFirstErrorCode.Account_Locked, msg);
+        }
+    }
+
+    private Task RegisterFailedLoginAsync(User user, CancellationToken cancellationToken) =>
+        _userRepository.RegisterFailedLoginAsync(
+            user.InternalId,
+            MaxFailedLoginAttempts,
+            DateTime.UtcNow.Add(LoginLockoutDuration),
+            cancellationToken);
+
+    private static void MarkSuccessfulLogin(User user)
+    {
+        user.FailedLoginAttemptCount = 0;
+        user.LockoutUntil = null;
+        user.LastLoginAt = DateTime.UtcNow;
+    }
+
     private async Task<AuthResponse> CreateAuthResponseAsync(User user, string role, CancellationToken cancellationToken)
     {
         var tokenContext = await CreateAuthTokenContextAsync(user.Id, role, cancellationToken);
@@ -308,7 +347,7 @@ public sealed class AuthService : IAuthService
 
         if (membership is null)
         {
-            return new AuthTokenContext(fallbackRole, null, null, null, null, null, Array.Empty<Guid>());
+            return new AuthTokenContext(fallbackRole, null, null, null, null, Array.Empty<Guid>());
         }
 
         Guid? childProfileId = null;
@@ -336,7 +375,6 @@ public sealed class AuthService : IAuthService
             membership.Role.ToString(),
             membership.Family?.Id,
             membership.Id,
-            membership.Family?.Plan?.PlanCode,
             childProfileId,
             teacherProfileId,
             assignedChildIds);
@@ -364,47 +402,20 @@ public sealed class AuthService : IAuthService
             role);
     }
 
-    private static string HashPin(string pin)
-    {
-        var salt = RandomNumberGenerator.GetBytes(PinSaltBytes);
-        var hash = Rfc2898DeriveBytes.Pbkdf2(pin, salt, PinHashIterations, HashAlgorithmName.SHA256, PinHashBytes);
+    private static string HashPin(string pin) => Common.Security.PinHasher.Hash(pin);
 
-        return $"v1.{Convert.ToBase64String(salt)}.{Convert.ToBase64String(hash)}";
-    }
+    private static bool VerifyPin(string pin, string pinHash) => Common.Security.PinHasher.Verify(pin, pinHash);
 
-    private static bool VerifyPin(string pin, string pinHash)
-    {
-        var parts = pinHash.Split('.');
-
-        if (parts.Length != 3 || parts[0] != "v1")
-        {
-            return false;
-        }
-
-        var salt = Convert.FromBase64String(parts[1]);
-        var expectedHash = Convert.FromBase64String(parts[2]);
-        var actualHash = Rfc2898DeriveBytes.Pbkdf2(pin, salt, PinHashIterations, HashAlgorithmName.SHA256, expectedHash.Length);
-
-        return CryptographicOperations.FixedTimeEquals(actualHash, expectedHash);
-    }
-
+    // India-only (founder decision 2026-11-22): the country code is always +91; the request's
+    // CountryCode is validated to "+91" and otherwise ignored.
     private static string NormalizePhoneNumber(string phoneNumber, string countryCode)
     {
-        var trimmed = phoneNumber.Trim();
-
-        if (trimmed.StartsWith('+'))
-        {
-            return trimmed;
-        }
-
-        var normalizedCountryCode = string.IsNullOrWhiteSpace(countryCode) ? "+91" : countryCode.Trim();
-
-        return $"{normalizedCountryCode}{trimmed}";
+        return Common.Models.IndianPhoneNumber.Normalize(phoneNumber);
     }
 
     private static string ExtractCountryCode(string phoneNumber)
     {
-        return phoneNumber.StartsWith("+91", StringComparison.Ordinal) ? "+91" : phoneNumber[..Math.Min(3, phoneNumber.Length)];
+        return Common.Models.IndianPhoneNumber.CountryCode;
     }
 
     private static string MaskPhoneNumber(string phoneNumber)
@@ -432,8 +443,11 @@ public sealed class AuthService : IAuthService
         var user = await _userRepository.GetByPhoneNumberAsync(phoneNumber, cancellationToken)
             ?? throw new UnauthorizedAccessException(invalidMsg);
 
+        await EnsureNotLockedOutAsync(user, cancellationToken);
+
         if (string.IsNullOrWhiteSpace(user.PasswordHash) || !VerifyPin(request.Password, user.PasswordHash))
         {
+            await RegisterFailedLoginAsync(user, cancellationToken);
             throw new UnauthorizedAccessException(invalidMsg);
         }
 
@@ -442,7 +456,7 @@ public sealed class AuthService : IAuthService
             throw new UnauthorizedAccessException(invalidMsg);
         }
 
-        user.LastLoginAt = DateTime.UtcNow;
+        MarkSuccessfulLogin(user);
         await _userRepository.UpdateAsync(user, cancellationToken);
 
         var membership = await _familyMemberRepository.GetPrimaryActiveMembershipForUserAsync(user.Id, cancellationToken);

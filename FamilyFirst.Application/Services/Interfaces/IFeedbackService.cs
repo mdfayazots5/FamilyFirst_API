@@ -21,7 +21,8 @@ public interface IFeedbackService
         bool? isAcknowledged,
         int pageNumber,
         int pageSize,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        Guid? currentChildProfileId = null);
 
     Task<FeedbackDto> GetFeedbackAsync(
         Guid currentUserId,
@@ -60,6 +61,8 @@ public interface IFeedbackService
 public interface IFeedbackRepository
 {
     Task<TeacherFeedback?> GetByIdAsync(Guid feedbackId, CancellationToken cancellationToken);
+
+    Task<TeacherFeedback?> GetByIdForFamilyAsync(Guid id, long familyId, CancellationToken cancellationToken);
 
     Task<IReadOnlyCollection<TeacherFeedback>> ListByFamilyAsync(
         Guid familyId,

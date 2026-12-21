@@ -108,7 +108,7 @@ public sealed class CoinService : ICoinService
         var member = await EnsureFamilyMemberAsync(currentUserId, familyId, cancellationToken);
         await EnsurePermissionAsync(member.Role, FamilyFirstPermission.CreateUpdate, cancellationToken);
 
-        if (member.Role != UserRole.Parent)
+        if (member.Role is not UserRole.Parent and not UserRole.FamilyAdmin)
         {
             throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Permission_Denied, cancellationToken));
         }
@@ -211,7 +211,7 @@ public sealed class CoinService : ICoinService
         }
         catch (DbUpdateConcurrencyException)
         {
-            throw new ConflictException("Concurrent redemption approval detected. Please retry the operation.");
+            throw new ConflictException(await GetMessageAsync(FamilyFirstErrorCode.Concurrent_Update, cancellationToken));
         }
 
         var response = ToDto(coinTransaction);
@@ -230,7 +230,7 @@ public sealed class CoinService : ICoinService
     {
         var member = await EnsureFamilyMemberAsync(currentUserId, familyId, cancellationToken);
 
-        if (member.Role is not UserRole.Parent and not UserRole.Child)
+        if (member.Role is not UserRole.Parent and not UserRole.FamilyAdmin and not UserRole.Child)
         {
             throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Permission_Denied, cancellationToken));
         }
@@ -295,7 +295,7 @@ public sealed class CoinService : ICoinService
         }
         catch (DbUpdateConcurrencyException)
         {
-            throw new ConflictException("Concurrent coin update detected. Please retry the operation.");
+            throw new ConflictException(await GetMessageAsync(FamilyFirstErrorCode.Concurrent_Update, cancellationToken));
         }
     }
 
@@ -313,9 +313,9 @@ public sealed class CoinService : ICoinService
             throw await CreateInvalidMasterDataExceptionAsync(cancellationToken);
         }
 
-        var childProfile = await _childProfileRepository.GetByIdAsync(childProfileId, cancellationToken);
+        var childProfile = await _childProfileRepository.GetByIdForFamilyAsync(childProfileId, familyInternalId, cancellationToken);
 
-        if (childProfile is null || childProfile.Family?.Id != familyId)
+        if (childProfile is null)
         {
             throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Not_Found, cancellationToken));
         }

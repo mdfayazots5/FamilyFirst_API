@@ -13,7 +13,7 @@ public sealed class VaultFamilySettings : BaseEntity
 
     public Family Family { get; set; } = null!;
 
-    // ── Level 2 Admin Config (script 066) ─────────────────────────────────────
+    // ── Advanced Admin Config (script 066) ─────────────────────────────────────
 
     // Storage (AC-01 / AC-02)
     public string StorageMode { get; set; } = "AppManaged";

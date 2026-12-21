@@ -375,7 +375,7 @@ Rules:
   - NEVER hardcode user-facing error message strings in service or controller code
   - Falls back to a generic technical message if the error code is missing from DB
   - Wraps stored procedure: uspGetErrorCodeById
-  - Level 1: languageId is always 1 (English). Level 2 will introduce other language IDs.
+  - core: languageId is always 1 (English). Vault/Medical/Safety/Finance/Reports will introduce other language IDs.
 
 Usage:
   var msg = await _errorCodeService.GetMessageAsync(

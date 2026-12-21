@@ -59,7 +59,7 @@ public sealed class TaskService : ITaskService
     {
         var member = await EnsureFamilyMemberAsync(currentUserId, familyId, cancellationToken);
 
-        if (member.Role is not UserRole.Parent and not UserRole.Child)
+        if (member.Role is not UserRole.Parent and not UserRole.FamilyAdmin and not UserRole.Child)
         {
             throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Permission_Denied, cancellationToken));
         }
@@ -96,6 +96,57 @@ public sealed class TaskService : ITaskService
             .Select(ToTaskItemDto)
             .ToArray();
         LogApiCall(nameof(ListTasksAsync), new { currentUserId, familyId, childId = resolvedChildId, date = targetDate }, new { Count = response.Length });
+        return response;
+    }
+
+    /// <summary>
+    /// GET /api/families/{familyId}/members/grandchildren — read-only family-board summary for every child:
+    /// today's tasks (same IsVisibleToChild / IsActiveForDate rules as ListTasksAsync) and how many the child has
+    /// done (SubmittedForReview or Approved). Roles: Elder, Child, Parent, FamilyAdmin (Drift Entry 089).
+    /// Status: "Doing Great" ≥ 70% done · "Just Started" = 0 done · otherwise "Needs Help". [VERIFY] thresholds.
+    /// </summary>
+    public async Task<IReadOnlyCollection<GrandchildSummaryDto>> ListGrandchildSummariesAsync(
+        Guid currentUserId,
+        Guid familyId,
+        CancellationToken cancellationToken)
+    {
+        var member = await EnsureFamilyMemberAsync(currentUserId, familyId, cancellationToken);
+
+        if (member.Role is not UserRole.Elder and not UserRole.Child and not UserRole.Parent and not UserRole.FamilyAdmin)
+        {
+            throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Permission_Denied, cancellationToken));
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var children = await _childProfileRepository.ListByFamilyAsync(familyId, cancellationToken);
+        var taskItems = await _taskItemRepository.ListFamilyTasksAsync(familyId, cancellationToken);
+        var todaysCompletions = await _taskCompletionRepository.ListByFamilyAsync(familyId, null, today, cancellationToken);
+
+        var response = children
+            .Where(child => !child.IsDeleted)
+            .Select(child =>
+            {
+                var totalTasks = taskItems.Count(taskItem => IsVisibleToChild(taskItem, child.Id) && IsActiveForDate(taskItem, today));
+                var tasksCompleted = todaysCompletions.Count(completion =>
+                    completion.ChildProfileId == child.InternalId
+                    && completion.Status is Domain.Enums.TaskStatus.SubmittedForReview or Domain.Enums.TaskStatus.Approved);
+                tasksCompleted = Math.Min(tasksCompleted, totalTasks);
+
+                var status = tasksCompleted == 0
+                    ? "Just Started"
+                    : totalTasks > 0 && tasksCompleted * 10 >= totalTasks * 7 ? "Doing Great" : "Needs Help";
+
+                return new GrandchildSummaryDto(
+                    child.Id,
+                    child.User?.FullName ?? child.FamilyMember?.User?.FullName ?? "Child",
+                    null,
+                    tasksCompleted,
+                    totalTasks,
+                    status);
+            })
+            .ToArray();
+
+        LogApiCall(nameof(ListGrandchildSummariesAsync), new { currentUserId, familyId }, new { Count = response.Length });
         return response;
     }
 
@@ -217,12 +268,20 @@ public sealed class TaskService : ITaskService
         CancellationToken cancellationToken)
     {
         await EnsureSuperAdminAsync(currentUserId, currentUserRole, cancellationToken);
+        var creatorId = await _masterDataResolver.ResolveAsync(
+            MasterDataCodes.User,
+            currentUserId.ToString(),
+            cancellationToken: cancellationToken);
+        if (!creatorId.HasValue)
+        {
+            throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.User_Not_Found, cancellationToken));
+        }
 
         var taskTemplate = new TaskItem
         {
             FamilyId = null,
             ChildProfileId = null,
-            CreatedByUserId = 0L, // SuperAdmin user — no family member context; use 0 as placeholder
+            CreatedByUserId = creatorId.Value,
             TaskName = request.TaskName.Trim(),
             Instructions = NormalizeOptional(request.Instructions),
             IconCode = NormalizeOptional(request.IconCode),
@@ -257,7 +316,7 @@ public sealed class TaskService : ITaskService
     {
         var member = await EnsureFamilyMemberAsync(currentUserId, familyId, cancellationToken);
 
-        if (member.Role is not UserRole.Parent and not UserRole.Child)
+        if (member.Role is not UserRole.Parent and not UserRole.FamilyAdmin and not UserRole.Child)
         {
             throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Permission_Denied, cancellationToken));
         }
@@ -344,6 +403,18 @@ public sealed class TaskService : ITaskService
                 });
         }
 
+        // A photo must be the object uploaded through this task's presigned URL — not another family's object
+        // or an arbitrary external image.
+        if (!string.IsNullOrWhiteSpace(request.PhotoUrl)
+            && !_s3StorageService.IsTaskPhotoUrl(familyId, taskId, request.PhotoUrl.Trim()))
+        {
+            throw new ValidationException(
+                new Dictionary<string, string[]>
+                {
+                    ["PhotoUrl"] = new[] { await GetMessageAsync(FamilyFirstErrorCode.Validation_Error, cancellationToken) }
+                });
+        }
+
         var childProfile = await GetChildInFamilyOrThrowAsync(currentChildProfileId.Value, familyId, cancellationToken);
         var completionMember = await _familyMemberRepository.GetActiveByFamilyAndUserAsync(familyId, currentUserId, cancellationToken);
         var taskCompletion = new TaskCompletion
@@ -376,7 +447,7 @@ public sealed class TaskService : ITaskService
         ReviewTaskCompletionRequest request,
         CancellationToken cancellationToken)
     {
-        var member = await EnsureParentAsync(currentUserId, familyId, cancellationToken);
+        var member = await EnsureParentOrFamilyAdminAsync(currentUserId, familyId, cancellationToken);
         await EnsurePermissionAsync(member.Role, FamilyFirstPermission.ApproveReject, cancellationToken);
 
         var taskCompletion = await GetTaskCompletionInFamilyOrThrowAsync(completionId, familyId, cancellationToken);
@@ -437,7 +508,7 @@ public sealed class TaskService : ITaskService
         Guid familyId,
         CancellationToken cancellationToken)
     {
-        await EnsureParentAsync(currentUserId, familyId, cancellationToken);
+        await EnsureParentOrFamilyAdminAsync(currentUserId, familyId, cancellationToken);
 
         var taskCompletions = await _taskCompletionRepository.ListPendingVerificationAsync(familyId, cancellationToken);
 
@@ -451,7 +522,7 @@ public sealed class TaskService : ITaskService
         Guid familyId,
         CancellationToken cancellationToken)
     {
-        var member = await EnsureParentAsync(currentUserId, familyId, cancellationToken);
+        var member = await EnsureParentOrFamilyAdminAsync(currentUserId, familyId, cancellationToken);
         await EnsurePermissionAsync(member.Role, FamilyFirstPermission.ApproveReject, cancellationToken);
 
         var pendingTaskCompletions = await _taskCompletionRepository.ListPendingVerificationAsync(familyId, cancellationToken);
@@ -525,10 +596,10 @@ public sealed class TaskService : ITaskService
 
     private async Task<TaskItem> GetFamilyTaskOrThrowAsync(Guid taskId, Guid familyId, CancellationToken cancellationToken)
     {
-        var taskItem = await _taskItemRepository.GetByIdAsync(taskId, cancellationToken)
+        var taskItem = await _taskItemRepository.GetByIdForFamilyAsync(taskId, await GetFamilyInternalIdAsync(familyId, cancellationToken), cancellationToken)
             ?? throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Task_Not_Found, cancellationToken));
 
-        if (taskItem.IsSystemTemplate || taskItem.Family?.Id != familyId)
+        if (taskItem.IsSystemTemplate)
         {
             throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Task_Not_Found, cancellationToken));
         }
@@ -560,9 +631,9 @@ public sealed class TaskService : ITaskService
             throw await CreateInvalidMasterDataExceptionAsync(cancellationToken);
         }
 
-        var childProfile = await _childProfileRepository.GetByIdAsync(childProfileId, cancellationToken);
+        var childProfile = await _childProfileRepository.GetByIdForFamilyAsync(childProfileId, familyInternalId, cancellationToken);
 
-        if (childProfile is null || childProfile.Family?.Id != familyId)
+        if (childProfile is null)
         {
             throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Not_Found, cancellationToken));
         }
@@ -588,23 +659,11 @@ public sealed class TaskService : ITaskService
         return member;
     }
 
-    private async Task<FamilyMember> EnsureParentAsync(Guid currentUserId, Guid familyId, CancellationToken cancellationToken)
-    {
-        var member = await EnsureFamilyMemberAsync(currentUserId, familyId, cancellationToken);
-
-        if (member.Role != UserRole.Parent)
-        {
-            throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Permission_Denied, cancellationToken));
-        }
-
-        return member;
-    }
-
     private async Task<ChildProfile> GetChildInFamilyOrThrowAsync(Guid childProfileId, Guid familyId, CancellationToken cancellationToken)
     {
-        var childProfile = await _childProfileRepository.GetByIdAsync(childProfileId, cancellationToken);
+        var childProfile = await _childProfileRepository.GetByIdForFamilyAsync(childProfileId, await GetFamilyInternalIdAsync(familyId, cancellationToken), cancellationToken);
 
-        if (childProfile is null || childProfile.Family?.Id != familyId)
+        if (childProfile is null)
         {
             throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Not_Found, cancellationToken));
         }
@@ -617,13 +676,8 @@ public sealed class TaskService : ITaskService
         Guid familyId,
         CancellationToken cancellationToken)
     {
-        var taskCompletion = await _taskCompletionRepository.GetByIdAsync(completionId, cancellationToken)
+        var taskCompletion = await _taskCompletionRepository.GetByIdForFamilyAsync(completionId, await GetFamilyInternalIdAsync(familyId, cancellationToken), cancellationToken)
             ?? throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Not_Found, cancellationToken));
-
-        if (taskCompletion.Family?.Id != familyId)
-        {
-            throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Not_Found, cancellationToken));
-        }
 
         return taskCompletion;
     }
@@ -805,7 +859,7 @@ public sealed class TaskService : ITaskService
             taskItem.AgeGroup);
     }
 
-    private static TaskCompletionDto ToTaskCompletionDto(TaskCompletion taskCompletion)
+    private TaskCompletionDto ToTaskCompletionDto(TaskCompletion taskCompletion)
     {
         return new TaskCompletionDto(
             taskCompletion.Id,
@@ -818,7 +872,7 @@ public sealed class TaskService : ITaskService
                 ?? taskCompletion.ChildProfile?.FamilyMember?.User?.FullName
                 ?? string.Empty,
             taskCompletion.Status,
-            taskCompletion.PhotoUrl,
+            taskCompletion.PhotoUrl is null ? null : _s3StorageService.CreateReadUrl(taskCompletion.PhotoUrl),
             taskCompletion.SubmittedAt,
             taskCompletion.ReviewedByUser?.Id,
             taskCompletion.ReviewedAt,
@@ -837,7 +891,7 @@ public sealed class TaskService : ITaskService
             ?? childProfile.FamilyMember?.User?.FullName
             ?? "Child";
 
-        foreach (var familyMember in familyMembers.Where(familyMember => familyMember.Role == UserRole.Parent))
+        foreach (var familyMember in familyMembers.Where(familyMember => familyMember.Role is UserRole.Parent or UserRole.FamilyAdmin))
         {
             var fcmToken = familyMember.User?.FcmToken;
 

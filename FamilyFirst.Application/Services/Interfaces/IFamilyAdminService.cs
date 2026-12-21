@@ -51,7 +51,7 @@ public interface IFamilyAdminService
         Guid statusId,
         CancellationToken cancellationToken);
 
-    // ── Level 2 Advanced Admin Config ─────────────────────────────────────────
+    // ── Advanced Admin Config ─────────────────────────────────────────
 
     Task<StorageConfigDto> GetStorageConfigAsync(
         Guid currentUserId, Guid familyId, CancellationToken cancellationToken);
@@ -131,9 +131,11 @@ public interface IFamilyAdminConfigRepository
 
     Task<IReadOnlyCollection<FamilyAdminPanelMemberDto>> GetFamilyAdminPanelMembersAsync(Guid familyId, DateTime weekStartUtc, DateTime weekEndUtc, CancellationToken cancellationToken);
 
-    // ── Level 2 Admin Config ───────────────────────────────────────────────────
+    // ── Advanced Admin Config ───────────────────────────────────────────────────
 
     Task<VaultFamilySettings?> GetVaultFamilySettingsAsync(Guid familyId, CancellationToken cancellationToken);
 
     Task UpsertVaultFamilySettingsAsync(VaultFamilySettings settings, CancellationToken cancellationToken);
+
+    Task UpsertVaultFamilySettingsAsync(VaultFamilySettings settings, AuditLog? auditLog, CancellationToken cancellationToken);
 }

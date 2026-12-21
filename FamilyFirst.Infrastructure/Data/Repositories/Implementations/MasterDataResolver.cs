@@ -1,8 +1,6 @@
 using System.Data;
 using FamilyFirst.Application.Services.Interfaces;
 using FamilyFirst.Domain.Enums;
-using Microsoft.Data.SqlClient;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace FamilyFirst.Infrastructure.Data.Repositories.Implementations;
@@ -28,13 +26,12 @@ namespace FamilyFirst.Infrastructure.Data.Repositories.Implementations;
 /// </summary>
 public sealed class MasterDataResolver : IMasterDataResolver
 {
-    private readonly string _connectionString;
+    private readonly FamilyFirstDatabase _database;
     private readonly ILogger<MasterDataResolver> _logger;
 
-    public MasterDataResolver(IConfiguration configuration, ILogger<MasterDataResolver> logger)
+    public MasterDataResolver(FamilyFirstDatabase database, ILogger<MasterDataResolver> logger)
     {
-        _connectionString = configuration.GetConnectionString("SqlServer")
-            ?? throw new InvalidOperationException("Connection string 'SqlServer' is missing.");
+        _database = database;
         _logger = logger;
     }
 
@@ -55,20 +52,17 @@ public sealed class MasterDataResolver : IMasterDataResolver
         _logger.LogDebug("[{Method}] Calling uspGetMasterDataByCodeInternal. Code={Code} Guid={Guid} FamilyId={FamilyId}",
             nameof(ResolveAsync), masterDataCode, guid, familyId);
 
-        await using var connection = new SqlConnection(_connectionString);
+        await using var connection = _database.CreateConnection();
         await connection.OpenAsync(cancellationToken);
 
-        await using var command = new SqlCommand("dbo.uspGetMasterDataByCodeInternal", connection)
-        {
-            CommandType    = CommandType.StoredProcedure,
-            CommandTimeout = 10
-        };
+        await using var command = _database.CreateRoutine(connection, "dbo.uspGetMasterDataByCodeInternal", 10);
 
-        command.Parameters.Add("@MasterDataCode", SqlDbType.NVarChar, 64).Value = masterDataCode;
-        command.Parameters.Add("@GuidValue",       SqlDbType.NVarChar, 64).Value = guid.Trim();
-        command.Parameters.Add("@LanguageId",       SqlDbType.Int).Value          = 1;
-        command.Parameters.Add("@FamilyId",         SqlDbType.BigInt).Value       = familyId;
+        command.AddInput("@MasterDataCode", SqlDbType.NVarChar, masterDataCode, 64);
+        command.AddInput("@GuidValue", SqlDbType.NVarChar, guid.Trim(), 64);
+        command.AddInput("@LanguageId", SqlDbType.Int, 1);
+        command.AddInput("@FamilyId", SqlDbType.BigInt, familyId);
 
+        _database.PrepareRoutine(command);
         var result = await command.ExecuteScalarAsync(cancellationToken);
 
         if (result is DBNull || result is null)

@@ -1,7 +1,7 @@
 -- ============================================================
 -- Script  : 070_CreateSubModule.sql
 -- Purpose : Create tblSubModule — sub-module groupings within
---           each Level 1 module. Used for fine-grained navigation
+--           each core module. Used for fine-grained navigation
 --           and optional per-sub-module permission overrides.
 -- Depends : 069_CreateModule.sql (tblModule)
 -- ============================================================
