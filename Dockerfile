@@ -18,6 +18,10 @@ FROM mcr.microsoft.com/dotnet/aspnet:8.0
 WORKDIR /app
 COPY --from=build /app .
 
+# Supabase signs its database certificates with its own CA. Npgsql reads this path for SSL Mode=VerifyFull.
+COPY certs/supabase-root-2021.crt /app/certs/
+ENV PGSSLROOTCERT=/app/certs/supabase-root-2021.crt
+
 # Render routes traffic to port 10000 by default.
 ENV ASPNETCORE_HTTP_PORTS=10000
 EXPOSE 10000
