@@ -31,6 +31,13 @@ public sealed class FinanceRepository : IFinanceRepository
             .Where(c => c.Family.Id == familyId)
             .ToArrayAsync(ct);
 
+    public async Task<IReadOnlyCollection<FinanceConsent>> ListPendingConsentsAsync(CancellationToken ct) =>
+        await _db.Set<FinanceConsent>()
+            .Include(c => c.FamilyMember)
+            .Include(c => c.Family)
+            .Where(c => c.ConsentStatus == "Invited" && c.FamilyMember.IsActive && c.Family.IsActive)
+            .ToArrayAsync(ct);
+
     public async Task<FinanceConsent> AddConsentAsync(FinanceConsent consent, CancellationToken ct)
     {
         _db.Set<FinanceConsent>().Add(consent);
