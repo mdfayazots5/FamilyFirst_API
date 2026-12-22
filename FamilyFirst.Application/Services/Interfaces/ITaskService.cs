@@ -7,6 +7,13 @@ public interface ITaskService
 {
     Task<IReadOnlyCollection<TaskItemDto>> ListTasksAsync(Guid currentUserId, Guid? currentChildProfileId, Guid familyId, Guid? childId, DateOnly? date, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Every current task for the routine builder (Parent/FamilyAdmin): not limited to one date, so tasks that start
+    /// later, repeat on other weekdays or were edited (edits start tomorrow) can be seen, edited and deleted.
+    /// Ended tasks (ActiveToDate before today) are excluded. FLOW-002.
+    /// </summary>
+    Task<IReadOnlyCollection<TaskItemDto>> ListRoutineTasksAsync(Guid currentUserId, Guid familyId, Guid? childId, CancellationToken cancellationToken);
+
     Task<TaskItemDto> CreateTaskAsync(Guid currentUserId, Guid familyId, CreateTaskRequest request, CancellationToken cancellationToken);
 
     Task<TaskItemDto> UpdateTaskAsync(Guid currentUserId, Guid familyId, Guid taskId, UpdateTaskRequest request, CancellationToken cancellationToken);

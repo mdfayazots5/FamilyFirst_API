@@ -2845,6 +2845,9 @@ when read together with Phase 10 updates.
 | `date` | `date` | Filter tasks active on this date (checks `RecurringDays` and `ActiveFromDate`/`ActiveToDate`) |
 | `childId` | `Guid` | Optional — filter to one child's tasks |
 | `page`, `pageSize` | `int` | Standard pagination |
+| `all` | `bool` | Optional (2026-12-22, FLOW-002). `true` → every current task for the routine builder, ignoring `date`: future start dates, other weekdays and edited tasks (edits start tomorrow) are included; ended tasks (`ActiveToDate` before today) are excluded. **Parent/FamilyAdmin only** (`TaskService.ListRoutineTasksAsync`; Child → 403). Without it the per-date list is unchanged (Child My Day). |
+
+**Known drift (FLOW-002, fixed 2026-12-22):** the routine builder used the per-date list, so tasks not active today could not be seen or deleted. Mobile now calls `?all=true` (`TaskRepository.getRoutineTasks`) for the routine builder and the edit form. Create/update also now save the task's `ChildProfileId` (they always wrote NULL before, FF-125 RT-003).
 
 **Response DTO — `ApiResponse<IReadOnlyCollection<TaskItemDto>>`** — not paginated. `TaskItemDto` shape:
 

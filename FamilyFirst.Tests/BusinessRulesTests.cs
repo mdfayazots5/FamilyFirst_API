@@ -226,6 +226,35 @@ public sealed class BusinessRulesTests
     }
 
     [Fact]
+    public async Task Routine_list_shows_tasks_that_are_not_active_today()
+    {
+        // FLOW-002: the routine builder listed only tasks active today, so a Mon/Wed task created on a Tuesday,
+        // a one-off dated later and any edited task (edits start tomorrow) could not be seen or deleted.
+        var setup = new Setup(UserRole.Parent);
+        var child = new ChildProfile { FamilyId = setup.Family.InternalId, InternalId = 40 };
+        var today = DateTime.UtcNow.Date;
+        var later = new TaskItem { TaskName = "Science project", ChildProfileId = child.InternalId, ChildProfile = child, IsRecurring = false, ActiveFromDate = today.AddDays(9) };
+        var otherDays = new TaskItem { TaskName = "Maths homework", ChildProfileId = child.InternalId, ChildProfile = child, IsRecurring = true, RecurringDays = "[1,3]", ActiveFromDate = today.AddDays(1) };
+        var ended = new TaskItem { TaskName = "Old task", ChildProfileId = child.InternalId, ChildProfile = child, IsRecurring = true, RecurringDays = "[1,2,3,4,5,6,7]", ActiveFromDate = today.AddDays(-30), ActiveToDate = today.AddDays(-1) };
+        setup.Mock<IChildProfileRepository>().Setup(repo => repo.GetByIdForFamilyAsync(child.Id, setup.Family.InternalId, default)).ReturnsAsync(child);
+        setup.Mock<ITaskItemRepository>().Setup(repo => repo.ListFamilyTasksAsync(setup.Family.Id, default)).ReturnsAsync(new[] { later, otherDays, ended });
+
+        var results = await setup.Tasks().ListRoutineTasksAsync(setup.UserId, setup.Family.Id, child.Id, default);
+
+        results.Select(task => task.TaskName).Should().BeEquivalentTo("Science project", "Maths homework");
+    }
+
+    [Fact]
+    public async Task Routine_list_is_for_parents_not_children()
+    {
+        var setup = new Setup(UserRole.Child);
+
+        Func<Task> action = () => setup.Tasks().ListRoutineTasksAsync(setup.UserId, setup.Family.Id, null, default);
+
+        await action.Should().ThrowAsync<ForbiddenAccessException>();
+    }
+
+    [Fact]
     public async Task Photo_required_task_rejects_submission_without_photo()
     {
         var setup = new Setup(UserRole.Child);
