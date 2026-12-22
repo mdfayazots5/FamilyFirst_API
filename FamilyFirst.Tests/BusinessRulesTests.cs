@@ -242,6 +242,55 @@ public sealed class BusinessRulesTests
         setup.Mock<ITaskCompletionRepository>().Verify(repo => repo.AddAsync(It.IsAny<TaskCompletion>(), default), Times.Never);
     }
 
+    [Fact]
+    public async Task Task_create_saves_the_child_it_is_for()
+    {
+        var setup = new Setup(UserRole.Parent);
+        var child = new ChildProfile { InternalId = 77 };
+        setup.Mock<IChildProfileRepository>().Setup(repo => repo.GetByIdForFamilyAsync(child.Id, setup.Family.InternalId, default)).ReturnsAsync(child);
+        TaskItem? saved = null;
+        setup.Mock<ITaskItemRepository>().Setup(repo => repo.AddAsync(It.IsAny<TaskItem>(), default))
+            .Callback<TaskItem, CancellationToken>((task, _) => saved = task)
+            .Returns(Task.CompletedTask);
+        var request = new CreateTaskRequest
+        {
+            TaskName = "QA child task",
+            TimeBlock = TaskTimeBlock.Morning,
+            DurationMinutes = 15,
+            CoinValue = 5,
+            IsRecurring = false,
+            ActiveFromDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            ChildProfileId = child.Id
+        };
+
+        var result = await setup.Tasks().CreateTaskAsync(setup.UserId, setup.Family.Id, request, default);
+
+        // Before the fix every task was saved with ChildProfileId = null (shown to every child).
+        saved!.ChildProfileId.Should().Be(child.InternalId);
+        result.ChildProfileId.Should().Be(child.Id);
+    }
+
+    [Fact]
+    public async Task Task_create_for_a_child_outside_the_family_is_refused()
+    {
+        var setup = new Setup(UserRole.Parent);
+        var request = new CreateTaskRequest
+        {
+            TaskName = "QA child task",
+            TimeBlock = TaskTimeBlock.Morning,
+            DurationMinutes = 15,
+            CoinValue = 5,
+            IsRecurring = false,
+            ActiveFromDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            ChildProfileId = Guid.NewGuid()
+        };
+
+        Func<Task> action = () => setup.Tasks().CreateTaskAsync(setup.UserId, setup.Family.Id, request, default);
+
+        await action.Should().ThrowAsync<NotFoundException>();
+        setup.Mock<ITaskItemRepository>().Verify(repo => repo.AddAsync(It.IsAny<TaskItem>(), default), Times.Never);
+    }
+
     private sealed class Setup
     {
         private readonly Dictionary<Type, Mock> _mocks = [];

@@ -158,12 +158,14 @@ public sealed class TaskService : ITaskService
     {
         var member = await EnsureParentOrFamilyAdminAsync(currentUserId, familyId, cancellationToken);
         await EnsurePermissionAsync(member.Role, FamilyFirstPermission.CreateUpdate, cancellationToken);
-        await EnsureTaskChildBelongsToFamilyAsync(request.ChildProfileId, familyId, cancellationToken);
+        var childInternalId = await ResolveTaskChildInternalIdAsync(request.ChildProfileId, familyId, cancellationToken);
 
         var taskItem = new TaskItem
         {
             FamilyId = member.FamilyId,
-            ChildProfileId = null, // ChildProfileId is long? in entity; Guid? from DTO — skip direct assignment
+            // The child the task is for (null = every child). This was always saved as null, so a task created
+            // for one child appeared for every child (FF-125 retest, 2026-12-22).
+            ChildProfileId = childInternalId,
             CreatedByUserId = member.UserId,
             TaskName = request.TaskName.Trim(),
             Instructions = NormalizeOptional(request.Instructions),
@@ -182,7 +184,7 @@ public sealed class TaskService : ITaskService
 
         await _taskItemRepository.AddAsync(taskItem, cancellationToken);
 
-        var response = ToTaskItemDto(taskItem);
+        var response = ToTaskItemDto(taskItem) with { ChildProfileId = request.ChildProfileId };
         LogApiCall(nameof(CreateTaskAsync), new { currentUserId, familyId, request.TaskName, request.ChildProfileId }, new { response.TaskId });
         return response;
     }
@@ -196,13 +198,13 @@ public sealed class TaskService : ITaskService
     {
         var member = await EnsureParentOrFamilyAdminAsync(currentUserId, familyId, cancellationToken);
         await EnsurePermissionAsync(member.Role, FamilyFirstPermission.CreateUpdate, cancellationToken);
-        await EnsureTaskChildBelongsToFamilyAsync(request.ChildProfileId, familyId, cancellationToken);
+        var childInternalId = await ResolveTaskChildInternalIdAsync(request.ChildProfileId, familyId, cancellationToken);
 
         var taskItem = await GetFamilyTaskOrThrowAsync(taskId, familyId, cancellationToken);
         var nextDay = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
         var effectiveFromDate = request.ActiveFromDate < nextDay ? nextDay : request.ActiveFromDate;
 
-        taskItem.ChildProfileId = null; // ChildProfileId is long? in entity; Guid? from DTO — skip
+        taskItem.ChildProfileId = childInternalId;
         taskItem.TaskName = request.TaskName.Trim();
         taskItem.Instructions = NormalizeOptional(request.Instructions);
         taskItem.IconCode = NormalizeOptional(request.IconCode);
@@ -217,7 +219,7 @@ public sealed class TaskService : ITaskService
 
         await _taskItemRepository.UpdateAsync(taskItem, cancellationToken);
 
-        var response = ToTaskItemDto(taskItem);
+        var response = ToTaskItemDto(taskItem) with { ChildProfileId = request.ChildProfileId };
         LogApiCall(nameof(UpdateTaskAsync), new { currentUserId, familyId, taskId, request.TaskName, request.ChildProfileId }, new { response.TaskId });
         return response;
     }
@@ -605,6 +607,18 @@ public sealed class TaskService : ITaskService
         }
 
         return taskItem;
+    }
+
+    /// <summary>The child's internal id for TaskItem.ChildProfileId (null = all children); 404 if not in this family.</summary>
+    private async Task<long?> ResolveTaskChildInternalIdAsync(Guid? childProfileId, Guid familyId, CancellationToken cancellationToken)
+    {
+        if (!childProfileId.HasValue)
+        {
+            return null;
+        }
+
+        var childProfile = await GetChildInFamilyOrThrowAsync(childProfileId.Value, familyId, cancellationToken);
+        return childProfile.InternalId;
     }
 
     private async Task EnsureTaskChildBelongsToFamilyAsync(Guid? childProfileId, Guid familyId, CancellationToken cancellationToken)
