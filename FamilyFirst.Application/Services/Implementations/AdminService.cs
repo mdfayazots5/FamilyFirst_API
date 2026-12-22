@@ -207,8 +207,18 @@ public sealed class AdminService : IAdminService
     {
         await EnsureSuperAdminAsync(currentUserRole, FamilyFirstPermission.CreateUpdate, cancellationToken);
 
+        var modules = (request.Modules ?? Array.Empty<string>()).Where(m => !string.IsNullOrWhiteSpace(m)).Select(m => m.Trim()).Distinct().ToArray();
+        var knownModules = FamilyAdminService.DefaultModuleVisibility.Select(d => d.ModuleName).ToHashSet(StringComparer.Ordinal);
+        if (modules.Any(m => !knownModules.Contains(m)))
+            throw new ValidationException(new Dictionary<string, string[]>
+                { [nameof(request.Modules)] = ["Modules must be module names from Module Visibility."] });
+        var moduleDefaults = modules.ToDictionary(
+            m => m,
+            m => (IReadOnlyCollection<UserRole>)FamilyAdminService.DefaultModuleVisibility.Where(d => d.ModuleName == m && d.IsVisible).Select(d => d.Role).ToArray());
+
         var recipientUserIds = await _adminRepository.ListCampaignRecipientUserIdsAsync(
             request.Roles,
+            moduleDefaults,
             cancellationToken);
         var notifications = recipientUserIds
             .Select(recipientUserId => new CreateNotificationRequest

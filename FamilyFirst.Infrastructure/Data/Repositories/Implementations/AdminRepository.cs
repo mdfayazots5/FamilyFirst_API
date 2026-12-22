@@ -182,6 +182,7 @@ public sealed class AdminRepository : IAdminRepository
 
     public async Task<IReadOnlyCollection<Guid>> ListCampaignRecipientUserIdsAsync(
         IReadOnlyCollection<string> roles,
+        IReadOnlyDictionary<string, IReadOnlyCollection<UserRole>> moduleDefaults,
         CancellationToken cancellationToken)
     {
         var normalizedRoleValues = roles
@@ -205,6 +206,19 @@ public sealed class AdminRepository : IAdminRepository
         if (normalizedRoleValues.Count > 0)
         {
             query = query.Where(member => normalizedRoleValues.Contains(member.Role));
+        }
+
+        // FF-053: module targeting. A member qualifies for a module when the family's Module Visibility row for their
+        // role shows it, or the family has no row and the module is visible for that role by default.
+        foreach (var (moduleName, defaultRoles) in moduleDefaults)
+        {
+            var visibleByDefault = defaultRoles.ToArray();
+            query = query.Where(member =>
+                _dbContext.ModuleVisibilityConfigs.Any(config =>
+                    config.FamilyId == member.FamilyId && config.RoleId == (int)member.Role && config.ModuleName == moduleName && config.IsVisible)
+                || (!_dbContext.ModuleVisibilityConfigs.Any(config =>
+                        config.FamilyId == member.FamilyId && config.RoleId == (int)member.Role && config.ModuleName == moduleName)
+                    && visibleByDefault.Contains(member.Role)));
         }
 
         return await query

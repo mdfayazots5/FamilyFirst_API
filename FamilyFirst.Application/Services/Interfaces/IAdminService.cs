@@ -74,7 +74,9 @@ public interface IAdminRepository
 
     Task<bool> IsMaintenanceModeEnabledAsync(CancellationToken cancellationToken);
 
+    /// <param name="moduleDefaults">Per requested module, the roles for which it is visible by default (FF-053).</param>
     Task<IReadOnlyCollection<Guid>> ListCampaignRecipientUserIdsAsync(
         IReadOnlyCollection<string> roles,
+        IReadOnlyDictionary<string, IReadOnlyCollection<FamilyFirst.Domain.Enums.UserRole>> moduleDefaults,
         CancellationToken cancellationToken);
 }

@@ -5715,6 +5715,7 @@ All Phase 19 endpoints require **`SuperAdmin` role** (policy applied at `AdminCo
 | `Priority` | `NotificationPriority` | YES | Enum — default Normal=2 |
 | `DeepLinkPath` | `string?` | NO | In-app navigation path |
 | `ScheduledFor` | `DateTimeOffset?` | NO | ISO 8601 timestamp with an offset. Omit or send null to make the campaign eligible for delivery immediately. |
+| `Modules` | `string[]?` | NO | Added 2026-12-23 (FF-053, AC-09). Module Visibility names; only members whose family has every listed module visible for their role (stored row, or the default when none) receive it. Unknown names → 400. Usage-based "adoption" (e.g. families that actually used a module) is not implemented [VERIFY with founder]. |
 
 **Response DTO — `ApiResponse<NotificationCampaignResultDto>`:** `{ RecipientCount (int) }`
 
@@ -11325,6 +11326,12 @@ Routes are declared in `src/core/router/AppRouter.tsx`. See §20.3 for access by
 | `NotificationRulesScreen` | `/family-admin/notifications` | `GET + PUT /families/{id}/admin/notification-rules` |
 | `EmergencyAccessRulesScreen` | `/family-admin/emergency-access` | `GET + PUT /families/:familyId/admin/emergency-config` |
 | `SafetyAlertThresholdsScreen` | `/family-admin/alert-thresholds` | `GET + PUT /families/:familyId/admin/alert-thresholds` |
+| `SafeZoneRulesScreen` | `/family-admin/safe-zone-rules` | `GET + PUT /families/:familyId/admin/safe-zone-rules` (FF-050, AC-05). `SafeZoneRulesDto { DefaultRadiusMetres (per SafeZoneType, 50–500), DefaultLateAlertTime (HH:mm?), DefaultTrackedMemberIds }`. GET: Parent + FamilyAdmin (zone editor uses the defaults); PUT: FamilyAdmin. |
+| `ReportAutomationScreen` | `/family-admin/report-automation` | `GET + PUT /families/:familyId/admin/report-automation` (FF-051, AC-07). `ReportAutomationDto { WeeklyDigestDay, WeeklyDigestTime (HH:mm), MonthlyCutoffDay (1–28), DigestModules, AutoShareWhatsApp }`. FamilyAdmin only. Digest workers do not read it yet [VERIFY]. |
+| `EscalationSettingsScreen` | `/family-admin/escalation` | `GET + PUT /families/:familyId/admin/escalation` (FF-052). `EscalationConfigDto { Enabled, WaitMinutes (5–60), EscalateToMemberIds, BackupContactName?, BackupContactPhone (+91) }`. FamilyAdmin only. SOS delivery does not read it yet [VERIFY]. |
+| `DocumentCategoryConfigScreen` | `/family-admin/document-categories` | `GET + PUT /families/:familyId/admin/document-categories` (FF-049, AC-03). `DocumentCategoryConfigDto[] { Code, DisplayName, SortOrder, IsEnabled, TrackExpiry, ExpiryLeadDays (1–365), DefaultVisibility (DocumentVisibility) }` for the 8 fixed categories (adding new categories needs a DocumentCategory enum change [VERIFY]). GET: Parent + FamilyAdmin; PUT: FamilyAdmin. |
+
+All four are JSON columns on `tblVaultFamilySettings` (live `PostgreSql/134_VaultFamilySettings_L2Config.sql`, SQL Server `134_AlterVaultFamilySettings_L2Config.sql`); null = defaults.
 
 **Profile, Vault and Medical:**
 

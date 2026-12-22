@@ -28,6 +28,10 @@ public sealed class NotificationCampaignRequest
     public string? DeepLinkPath { get; init; }
 
     public DateTimeOffset? ScheduledFor { get; init; }
+
+    /// <summary>FF-053 (AC-09): optional module names; only members whose family has every listed module switched on
+    /// for their role (Module Visibility, or the default when the family never changed it) receive the campaign.</summary>
+    public IReadOnlyCollection<string>? Modules { get; init; }
 }
 
 public sealed record NotificationCampaignResultDto(int RecipientCount);

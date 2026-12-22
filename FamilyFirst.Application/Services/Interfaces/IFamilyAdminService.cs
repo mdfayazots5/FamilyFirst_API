@@ -60,6 +60,18 @@ public interface IFamilyAdminService
         Guid currentUserId, Guid familyId,
         UpdateStorageConfigRequest request, CancellationToken cancellationToken);
 
+    // ── Level 2 config: Safe Zone rules (FF-050), Report automation (FF-051), Escalation (FF-052),
+    //    Document categories (FF-049). Reads of safe-zone rules and document categories are open to Parent and
+    //    FamilyAdmin (the zone editor and the vault use them); everything else is FamilyAdmin only. ──
+    Task<SafeZoneRulesDto> GetSafeZoneRulesAsync(Guid currentUserId, Guid familyId, CancellationToken cancellationToken);
+    Task<SafeZoneRulesDto> UpdateSafeZoneRulesAsync(Guid currentUserId, Guid familyId, UpdateSafeZoneRulesRequest request, CancellationToken cancellationToken);
+    Task<ReportAutomationDto> GetReportAutomationAsync(Guid currentUserId, Guid familyId, CancellationToken cancellationToken);
+    Task<ReportAutomationDto> UpdateReportAutomationAsync(Guid currentUserId, Guid familyId, UpdateReportAutomationRequest request, CancellationToken cancellationToken);
+    Task<EscalationConfigDto> GetEscalationConfigAsync(Guid currentUserId, Guid familyId, CancellationToken cancellationToken);
+    Task<EscalationConfigDto> UpdateEscalationConfigAsync(Guid currentUserId, Guid familyId, UpdateEscalationConfigRequest request, CancellationToken cancellationToken);
+    Task<IReadOnlyCollection<DocumentCategoryConfigDto>> GetDocumentCategoryConfigAsync(Guid currentUserId, Guid familyId, CancellationToken cancellationToken);
+    Task<IReadOnlyCollection<DocumentCategoryConfigDto>> UpdateDocumentCategoryConfigAsync(Guid currentUserId, Guid familyId, UpdateDocumentCategoryConfigRequest request, CancellationToken cancellationToken);
+
     Task<AlertThresholdsDto> GetAlertThresholdsAsync(
         Guid currentUserId, Guid familyId, CancellationToken cancellationToken);
 
