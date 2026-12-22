@@ -73,6 +73,7 @@ FROM (VALUES
     (5,  1, 1), (5,  1, 2),  -- AUTH: View + CU (own account)
     (5,  4, 1), (5,  4, 2), -- ATTEND: V+CU (session submit + 1hr edit — BAL enforced)
     (5,  6, 1), (5,  6, 2), (5,  6, 3), -- FEEDBACK: V+CU+D (post, 24hr edit/delete — BAL enforced)
+    (5,  8, 1), (5,  8, 2), (5,  8, 3), -- CALENDAR: V+CU+D (create; edit/delete own events only — BAL enforced, 127)
     (5,  9, 1), (5,  9, 2),  -- NOTIF: View + CU own preferences
 
     -- ── Elder (6): Read-only. Grandchild summaries + family events ─────────
