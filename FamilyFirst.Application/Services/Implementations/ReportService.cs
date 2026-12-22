@@ -698,7 +698,8 @@ public sealed class ReportService : IReportService
             resolutionRate,
             expiringDocs,
             healthReminders,
-            null,
+            // FF-090: filled only for the finance manager (null for every other reader, so finance stays private).
+            await _financeService.GetMonthlySnapshotAsync(currentUserId, familyId, ToUtcStart(periodStart), ToUtcStart(periodEnd.AddDays(1)), cancellationToken),
             DateTime.UtcNow,
             headline));
     }

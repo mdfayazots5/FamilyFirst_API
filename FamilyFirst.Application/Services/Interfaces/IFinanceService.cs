@@ -10,6 +10,13 @@ public interface IFinanceService
     /// <summary>Any active family member: whether they are the family's finance manager and the module is on.</summary>
     Task<FinanceAccessDto> GetAccessAsync(Guid currentUserId, Guid familyId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// FF-090: the month's finance snapshot for the monthly report, or null when the reader is not the finance manager
+    /// or the module is off (finance stays private, business rule 15).
+    /// </summary>
+    Task<FamilyFirst.Application.DTOs.Reports.MonthlyFinanceSnapshotDto?> GetMonthlySnapshotAsync(
+        Guid currentUserId, Guid familyId, DateTime fromUtc, DateTime toUtcExclusive, CancellationToken cancellationToken);
+
     // ── Dashboard ──────────────────────────────────────────────────────────────
     Task<FinanceDashboardDto> GetDashboardAsync(
         Guid currentUserId, Guid familyId, CancellationToken cancellationToken);
@@ -124,5 +131,8 @@ public interface IFinanceRepository
     // MTD aggregates for dashboard
     Task<decimal> GetTotalSpendMtdAsync(Guid familyId, DateTime monthStart, CancellationToken cancellationToken);
     Task<decimal> GetTotalIncomeMtdAsync(Guid familyId, DateTime monthStart, CancellationToken cancellationToken);
+
+    /// <summary>Consented income and spend in [fromUtc, toUtcExclusive) (FF-090 monthly snapshot).</summary>
+    Task<(decimal Income, decimal Spend)> GetTotalsAsync(Guid familyId, DateTime fromUtc, DateTime toUtcExclusive, CancellationToken cancellationToken);
     Task<IReadOnlyCollection<Transaction>> GetTodaysTransactionsAsync(Guid familyId, DateTime dayStart, CancellationToken cancellationToken);
 }
