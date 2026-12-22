@@ -39,4 +39,10 @@ public sealed class VaultFamilySettings : BaseEntity
     public int DefaultIndependentMemberTier { get; set; } = 3;
     public int ConsentReminderIntervalDays { get; set; } = 30;
     public bool AutoExcludeSalaryCredits { get; set; } = true;
+
+    // ── Level 2 config (2026-12-23; PostgreSql/134, Scripts/134). JSON; null = defaults in FamilyAdminService. ──
+    public string? SafeZoneRulesJson { get; set; }          // AC-05 (FF-050)
+    public string? ReportAutomationJson { get; set; }       // AC-07 (FF-051)
+    public string? EscalationJson { get; set; }             // Escalation (FF-052)
+    public string? DocumentCategoryConfigJson { get; set; } // AC-03 (FF-049)
 }

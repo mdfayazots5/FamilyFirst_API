@@ -28,6 +28,10 @@ public sealed class VaultFamilySettingsConfiguration : IEntityTypeConfiguration<
         builder.Property(s => s.HybridRoutingJson).HasMaxLength(4000);
         builder.Property(s => s.EmergencyLinkExpiryHours).IsRequired().HasDefaultValue(72);
         builder.Property(s => s.EmergencyContactsJson).HasMaxLength(1000);
+        builder.Property(s => s.SafeZoneRulesJson).HasMaxLength(2000);
+        builder.Property(s => s.ReportAutomationJson).HasMaxLength(1000);
+        builder.Property(s => s.EscalationJson).HasMaxLength(1000);
+        builder.Property(s => s.DocumentCategoryConfigJson).HasMaxLength(4000);
         builder.Property(s => s.FinanceLargeTransactionThreshold).HasPrecision(18, 2).IsRequired().HasDefaultValue(5000m);
         builder.Property(s => s.DocExpiryLeadDaysDefault).IsRequired().HasDefaultValue(30);
         builder.Property(s => s.DocExpiryLeadDaysIdentity).IsRequired().HasDefaultValue(60);

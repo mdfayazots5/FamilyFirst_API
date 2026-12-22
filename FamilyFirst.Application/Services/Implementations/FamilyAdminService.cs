@@ -21,7 +21,8 @@ public sealed class FamilyAdminService : IFamilyAdminService
         [UserRole.SuperAdmin] = 5
     };
 
-    private static readonly IReadOnlyCollection<(UserRole Role, string ModuleName, bool IsVisible)> DefaultModuleVisibility =
+    // internal: AdminService uses it for campaign targeting by module (FF-053).
+    internal static readonly IReadOnlyCollection<(UserRole Role, string ModuleName, bool IsVisible)> DefaultModuleVisibility =
     [
         (UserRole.FamilyAdmin, "Family", true),
         (UserRole.FamilyAdmin, "Children", true),
@@ -672,6 +673,188 @@ public sealed class FamilyAdminService : IFamilyAdminService
 
         return await GetFinancePrivacyConfigAsync(currentUserId, familyId, cancellationToken);
     }
+
+    // ── Level 2 config (FF-049 / FF-050 / FF-051 / FF-052) ───────────────────────────────────────────────────────
+
+    private static readonly string[] WeekDays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    private static readonly string[] DigestModuleCodes = ["Attendance", "Tasks", "Feedback", "Rewards", "Calendar", "Health", "Finance"];
+    private static readonly System.Text.RegularExpressions.Regex TimeOfDay = new(@"\A([01]\d|2[0-3]):[0-5]\d\z");
+    private static readonly System.Text.RegularExpressions.Regex IndianMobile = new(@"\A\+91[6-9]\d{9}\z");
+
+    private static SafeZoneRulesDto DefaultSafeZoneRules() => new(
+        SafeZoneType.All.ToDictionary(type => type, type => type is SafeZoneType.School or SafeZoneType.Workplace ? 200 : type == SafeZoneType.Tuition ? 100 : 150),
+        null, Array.Empty<Guid>());
+
+    private static ReportAutomationDto DefaultReportAutomation() =>
+        new("Sunday", "18:00", 1, ["Attendance", "Tasks", "Feedback", "Rewards", "Calendar"], false);
+
+    private static EscalationConfigDto DefaultEscalation() => new(false, 10, Array.Empty<Guid>(), null, null);
+
+    private static IReadOnlyCollection<DocumentCategoryConfigDto> DefaultDocumentCategories(VaultFamilySettings s) =>
+        Enum.GetValues<DocumentCategory>().Select(category => new DocumentCategoryConfigDto(
+            category.ToString(), category.ToString(), (int)category, true,
+            category is DocumentCategory.Identity or DocumentCategory.Medical or DocumentCategory.Insurance or DocumentCategory.Financial or DocumentCategory.Legal,
+            category switch
+            {
+                DocumentCategory.Identity => s.DocExpiryLeadDaysIdentity,
+                DocumentCategory.Medical => s.DocExpiryLeadDaysMedical,
+                DocumentCategory.Insurance => s.DocExpiryLeadDaysInsurance,
+                _ => s.DocExpiryLeadDaysDefault,
+            },
+            DocumentVisibility.ParentsOnly.ToString())).ToArray();
+
+    private static T ReadJson<T>(string? json, T fallback)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return fallback;
+        try { return JsonSerializer.Deserialize<T>(json) ?? fallback; }
+        catch (JsonException) { return fallback; }
+    }
+
+    private static ValidationException Invalid(string field, string message) =>
+        new(new Dictionary<string, string[]> { [field] = [message] });
+
+    /// <summary>Parent or FamilyAdmin of the family (read access to rules the zone editor and vault use).</summary>
+    private async Task<FamilyMember> EnsureGuardianAsync(Guid currentUserId, Guid familyId, CancellationToken cancellationToken)
+    {
+        var member = await _familyAdminConfigRepository.GetActiveFamilyMemberAsync(familyId, currentUserId, cancellationToken)
+            ?? throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Permission_Denied, cancellationToken));
+        if (member.Role is not UserRole.Parent and not UserRole.FamilyAdmin)
+            throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Permission_Denied, cancellationToken));
+        return member;
+    }
+
+    private async Task EnsureMembersInFamilyAsync(Guid familyId, IReadOnlyCollection<Guid> memberIds, string field, CancellationToken cancellationToken)
+    {
+        if (memberIds.Count == 0) return;
+        var members = (await _familyAdminConfigRepository.ListActiveFamilyMembersAsync(familyId, cancellationToken)).Select(m => m.Id).ToHashSet();
+        if (memberIds.Any(id => !members.Contains(id))) throw Invalid(field, "Every member must be an active member of this family.");
+    }
+
+    private async Task<VaultFamilySettings> SaveConfigAsync(Guid currentUserId, Guid familyId, string action, Action<VaultFamilySettings> apply, CancellationToken cancellationToken)
+    {
+        var adminMember = await EnsureFamilyAdminAsync(currentUserId, familyId, cancellationToken);
+        await EnsurePermissionAsync(adminMember.Role, FamilyFirstPermission.CreateUpdate, cancellationToken);
+        var s = await GetVaultSettingsOrDefaultsAsync(familyId, adminMember.FamilyId, cancellationToken);
+        apply(s);
+        await _familyAdminConfigRepository.UpsertVaultFamilySettingsAsync(s, cancellationToken);
+        await WriteAuditLogAsync(currentUserId, familyId, action, "VaultFamilySettings", familyId.ToString(), null, null, cancellationToken);
+        return s;
+    }
+
+    public async Task<SafeZoneRulesDto> GetSafeZoneRulesAsync(Guid currentUserId, Guid familyId, CancellationToken cancellationToken)
+    {
+        var member = await EnsureGuardianAsync(currentUserId, familyId, cancellationToken);
+        var s = await GetVaultSettingsOrDefaultsAsync(familyId, member.FamilyId, cancellationToken);
+        var defaults = DefaultSafeZoneRules();
+        var stored = ReadJson(s.SafeZoneRulesJson, defaults);
+        // Every zone type has a radius even if the stored rules predate a type.
+        var radius = defaults.DefaultRadiusMetres.ToDictionary(kv => kv.Key, kv => stored.DefaultRadiusMetres.TryGetValue(kv.Key, out var r) ? r : kv.Value);
+        return stored with { DefaultRadiusMetres = radius, DefaultTrackedMemberIds = stored.DefaultTrackedMemberIds ?? Array.Empty<Guid>() };
+    }
+
+    public async Task<SafeZoneRulesDto> UpdateSafeZoneRulesAsync(Guid currentUserId, Guid familyId, UpdateSafeZoneRulesRequest request, CancellationToken cancellationToken)
+    {
+        var current = await GetSafeZoneRulesAsync(currentUserId, familyId, cancellationToken);
+        var radius = new Dictionary<string, int>(current.DefaultRadiusMetres);
+        foreach (var (type, metres) in request.DefaultRadiusMetres ?? new Dictionary<string, int>())
+        {
+            if (!SafeZoneType.All.Contains(type)) throw Invalid(nameof(request.DefaultRadiusMetres), $"Unknown zone type '{type}'.");
+            if (metres is < 50 or > 500) throw Invalid(nameof(request.DefaultRadiusMetres), "Radius must be between 50 and 500 metres.");
+            radius[type] = metres;
+        }
+        var lateTime = request.DefaultLateAlertTime is null ? current.DefaultLateAlertTime
+            : request.DefaultLateAlertTime.Length == 0 ? null : request.DefaultLateAlertTime;
+        if (lateTime is not null && !TimeOfDay.IsMatch(lateTime)) throw Invalid(nameof(request.DefaultLateAlertTime), "Use a time like 08:15.");
+        var tracked = request.DefaultTrackedMemberIds ?? current.DefaultTrackedMemberIds;
+        await EnsureMembersInFamilyAsync(familyId, tracked, nameof(request.DefaultTrackedMemberIds), cancellationToken);
+
+        var next = new SafeZoneRulesDto(radius, lateTime, tracked.Distinct().ToArray());
+        await SaveConfigAsync(currentUserId, familyId, "SafeZoneRulesUpdated", s => s.SafeZoneRulesJson = JsonSerializer.Serialize(next), cancellationToken);
+        return next;
+    }
+
+    public async Task<ReportAutomationDto> GetReportAutomationAsync(Guid currentUserId, Guid familyId, CancellationToken cancellationToken)
+    {
+        var admin = await EnsureFamilyAdminAsync(currentUserId, familyId, cancellationToken);
+        var s = await GetVaultSettingsOrDefaultsAsync(familyId, admin.FamilyId, cancellationToken);
+        return ReadJson(s.ReportAutomationJson, DefaultReportAutomation());
+    }
+
+    public async Task<ReportAutomationDto> UpdateReportAutomationAsync(Guid currentUserId, Guid familyId, UpdateReportAutomationRequest request, CancellationToken cancellationToken)
+    {
+        var current = await GetReportAutomationAsync(currentUserId, familyId, cancellationToken);
+        var day = request.WeeklyDigestDay ?? current.WeeklyDigestDay;
+        if (!WeekDays.Contains(day)) throw Invalid(nameof(request.WeeklyDigestDay), "Choose a day from Monday to Sunday.");
+        var time = request.WeeklyDigestTime ?? current.WeeklyDigestTime;
+        if (!TimeOfDay.IsMatch(time)) throw Invalid(nameof(request.WeeklyDigestTime), "Use a time like 18:00.");
+        var cutoff = request.MonthlyCutoffDay ?? current.MonthlyCutoffDay;
+        if (cutoff is < 1 or > 28) throw Invalid(nameof(request.MonthlyCutoffDay), "Cut-off day must be between 1 and 28.");
+        var modules = request.DigestModules ?? current.DigestModules;
+        if (modules.Count == 0 || modules.Any(m => !DigestModuleCodes.Contains(m)))
+            throw Invalid(nameof(request.DigestModules), "Choose at least one module from the list.");
+
+        var next = new ReportAutomationDto(day, time, cutoff, modules.Distinct().ToArray(), request.AutoShareWhatsApp ?? current.AutoShareWhatsApp);
+        await SaveConfigAsync(currentUserId, familyId, "ReportAutomationUpdated", s => s.ReportAutomationJson = JsonSerializer.Serialize(next), cancellationToken);
+        return next;
+    }
+
+    public async Task<EscalationConfigDto> GetEscalationConfigAsync(Guid currentUserId, Guid familyId, CancellationToken cancellationToken)
+    {
+        var admin = await EnsureFamilyAdminAsync(currentUserId, familyId, cancellationToken);
+        var s = await GetVaultSettingsOrDefaultsAsync(familyId, admin.FamilyId, cancellationToken);
+        var stored = ReadJson(s.EscalationJson, DefaultEscalation());
+        return stored with { EscalateToMemberIds = stored.EscalateToMemberIds ?? Array.Empty<Guid>() };
+    }
+
+    public async Task<EscalationConfigDto> UpdateEscalationConfigAsync(Guid currentUserId, Guid familyId, UpdateEscalationConfigRequest request, CancellationToken cancellationToken)
+    {
+        var current = await GetEscalationConfigAsync(currentUserId, familyId, cancellationToken);
+        var wait = request.WaitMinutes ?? current.WaitMinutes;
+        if (wait is < 5 or > 60) throw Invalid(nameof(request.WaitMinutes), "Wait time must be between 5 and 60 minutes.");
+        var members = request.EscalateToMemberIds ?? current.EscalateToMemberIds;
+        await EnsureMembersInFamilyAsync(familyId, members, nameof(request.EscalateToMemberIds), cancellationToken);
+        var name = request.BackupContactName is null ? current.BackupContactName : NullIfBlank(request.BackupContactName);
+        var phone = request.BackupContactPhone is null ? current.BackupContactPhone : NullIfBlank(request.BackupContactPhone);
+        if (phone is not null && !IndianMobile.IsMatch(phone)) throw Invalid(nameof(request.BackupContactPhone), "Use a +91 10-digit mobile number.");
+        if (name is { Length: > 100 }) throw Invalid(nameof(request.BackupContactName), "Name is too long.");
+        var enabled = request.Enabled ?? current.Enabled;
+        if (enabled && members.Count == 0 && phone is null)
+            throw Invalid(nameof(request.EscalateToMemberIds), "Choose at least one member or a backup contact to escalate to.");
+
+        var next = new EscalationConfigDto(enabled, wait, members.Distinct().ToArray(), name, phone);
+        await SaveConfigAsync(currentUserId, familyId, "EscalationConfigUpdated", s => s.EscalationJson = JsonSerializer.Serialize(next), cancellationToken);
+        return next;
+    }
+
+    public async Task<IReadOnlyCollection<DocumentCategoryConfigDto>> GetDocumentCategoryConfigAsync(Guid currentUserId, Guid familyId, CancellationToken cancellationToken)
+    {
+        var member = await EnsureGuardianAsync(currentUserId, familyId, cancellationToken);
+        var s = await GetVaultSettingsOrDefaultsAsync(familyId, member.FamilyId, cancellationToken);
+        var defaults = DefaultDocumentCategories(s);
+        var stored = ReadJson<DocumentCategoryConfigDto[]>(s.DocumentCategoryConfigJson, []).ToDictionary(c => c.Code, StringComparer.Ordinal);
+        // Always all eight categories (the enum is fixed); stored entries override the defaults.
+        return defaults.Select(d => stored.TryGetValue(d.Code, out var c) ? c : d).OrderBy(c => c.SortOrder).ToArray();
+    }
+
+    public async Task<IReadOnlyCollection<DocumentCategoryConfigDto>> UpdateDocumentCategoryConfigAsync(Guid currentUserId, Guid familyId, UpdateDocumentCategoryConfigRequest request, CancellationToken cancellationToken)
+    {
+        var current = (await GetDocumentCategoryConfigAsync(currentUserId, familyId, cancellationToken)).ToDictionary(c => c.Code, StringComparer.Ordinal);
+        foreach (var c in request.Categories ?? Array.Empty<DocumentCategoryConfigDto>())
+        {
+            if (!current.ContainsKey(c.Code)) throw Invalid(nameof(request.Categories), $"Unknown category '{c.Code}'. Categories are fixed; you can rename, reorder or switch them off.");
+            if (string.IsNullOrWhiteSpace(c.DisplayName) || c.DisplayName.Trim().Length > 60) throw Invalid(nameof(request.Categories), "Each category needs a name of up to 60 characters.");
+            if (c.ExpiryLeadDays is < 1 or > 365) throw Invalid(nameof(request.Categories), "Expiry reminder must be between 1 and 365 days.");
+            if (!Enum.TryParse<DocumentVisibility>(c.DefaultVisibility, out _)) throw Invalid(nameof(request.Categories), "Unknown visibility.");
+            current[c.Code] = c with { DisplayName = c.DisplayName.Trim() };
+        }
+        if (!current.Values.Any(c => c.IsEnabled)) throw Invalid(nameof(request.Categories), "Keep at least one category switched on.");
+
+        var next = current.Values.OrderBy(c => c.SortOrder).ToArray();
+        await SaveConfigAsync(currentUserId, familyId, "DocumentCategoryConfigUpdated", s => s.DocumentCategoryConfigJson = JsonSerializer.Serialize(next), cancellationToken);
+        return next;
+    }
+
+    private static string? NullIfBlank(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     // ── Vault/Medical/Safety/Finance/Reports private helpers ────────────────────────────────────────────────────
 

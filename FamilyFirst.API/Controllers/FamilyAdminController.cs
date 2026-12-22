@@ -118,6 +118,64 @@ public sealed class FamilyAdminController : ControllerBase
 
     // ── Advanced Admin Config ───────────────────────────────────────────────────
 
+    // ── Level 2 config (FF-049 / FF-050 / FF-051 / FF-052) ──────────────────────
+
+    [HttpGet("safe-zone-rules")]
+    public async Task<ActionResult<ApiResponse<SafeZoneRulesDto>>> GetSafeZoneRules(Guid familyId, CancellationToken cancellationToken)
+    {
+        var result = await _familyAdminService.GetSafeZoneRulesAsync(GetCurrentUserId(), familyId, cancellationToken);
+        return Ok(ApiResponse<SafeZoneRulesDto>.Success(result));
+    }
+
+    [HttpPut("safe-zone-rules")]
+    public async Task<ActionResult<ApiResponse<SafeZoneRulesDto>>> UpdateSafeZoneRules(Guid familyId, UpdateSafeZoneRulesRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _familyAdminService.UpdateSafeZoneRulesAsync(GetCurrentUserId(), familyId, request, cancellationToken);
+        return Ok(ApiResponse<SafeZoneRulesDto>.Success(result, "Safe zone rules updated."));
+    }
+
+    [HttpGet("report-automation")]
+    public async Task<ActionResult<ApiResponse<ReportAutomationDto>>> GetReportAutomation(Guid familyId, CancellationToken cancellationToken)
+    {
+        var result = await _familyAdminService.GetReportAutomationAsync(GetCurrentUserId(), familyId, cancellationToken);
+        return Ok(ApiResponse<ReportAutomationDto>.Success(result));
+    }
+
+    [HttpPut("report-automation")]
+    public async Task<ActionResult<ApiResponse<ReportAutomationDto>>> UpdateReportAutomation(Guid familyId, UpdateReportAutomationRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _familyAdminService.UpdateReportAutomationAsync(GetCurrentUserId(), familyId, request, cancellationToken);
+        return Ok(ApiResponse<ReportAutomationDto>.Success(result, "Report automation updated."));
+    }
+
+    [HttpGet("escalation")]
+    public async Task<ActionResult<ApiResponse<EscalationConfigDto>>> GetEscalationConfig(Guid familyId, CancellationToken cancellationToken)
+    {
+        var result = await _familyAdminService.GetEscalationConfigAsync(GetCurrentUserId(), familyId, cancellationToken);
+        return Ok(ApiResponse<EscalationConfigDto>.Success(result));
+    }
+
+    [HttpPut("escalation")]
+    public async Task<ActionResult<ApiResponse<EscalationConfigDto>>> UpdateEscalationConfig(Guid familyId, UpdateEscalationConfigRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _familyAdminService.UpdateEscalationConfigAsync(GetCurrentUserId(), familyId, request, cancellationToken);
+        return Ok(ApiResponse<EscalationConfigDto>.Success(result, "Escalation settings updated."));
+    }
+
+    [HttpGet("document-categories")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyCollection<DocumentCategoryConfigDto>>>> GetDocumentCategoryConfig(Guid familyId, CancellationToken cancellationToken)
+    {
+        var result = await _familyAdminService.GetDocumentCategoryConfigAsync(GetCurrentUserId(), familyId, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyCollection<DocumentCategoryConfigDto>>.Success(result));
+    }
+
+    [HttpPut("document-categories")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyCollection<DocumentCategoryConfigDto>>>> UpdateDocumentCategoryConfig(Guid familyId, UpdateDocumentCategoryConfigRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _familyAdminService.UpdateDocumentCategoryConfigAsync(GetCurrentUserId(), familyId, request, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyCollection<DocumentCategoryConfigDto>>.Success(result, "Document categories updated."));
+    }
+
     [HttpGet("storage")]
     public async Task<ActionResult<ApiResponse<StorageConfigDto>>> GetStorageConfig(
         Guid familyId, CancellationToken cancellationToken)
