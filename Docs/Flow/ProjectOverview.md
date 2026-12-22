@@ -11068,11 +11068,12 @@ A disallowed role is redirected to `/`, and `RoleRedirect` then sends it to that
   - the Attendance demo status fallback.
 - **Kept:** master data. Lookups come only from `POST /api/GetMasters` (DB-seeded `tblMasterData` and the lookup
   tables) through `core/repositories/MasterDataRepository.getMasters`. No database or backend change was needed.
-- **Hidden, because they only worked in demo** (PENDING, `[VERIFY]`):
-  - the child "Change PIN" editor, which never saved; re-add it wired to `POST /auth/set-pin`;
-  - the elder voice note, whose recording was simulated and sent `audioUrl = 'demo_audio_url'` live; re-add it with a
-    real audio upload;
-  - the Emergency Folder "Family Emergency Info" cards, which were demo-only data.
+- **Hidden, because they only worked in demo** (status 2026-12-23):
+  - the child "Change PIN" editor — **restored** (FF-054): Child Settings → Change PIN, `POST /auth/set-pin` with `currentPin`;
+  - the elder voice note, whose recording was simulated and sent `audioUrl = 'demo_audio_url'` live — **still hidden**
+    (FF-055), needs real audio upload storage (S3, FF-060);
+  - the Emergency Folder "Family Emergency Info" cards — **restored** (FF-056) as the family's emergency contacts,
+    `GET /families/{id}/vault/emergency/contacts`, cached for offline.
 - **Historical references:** older "Demo:" / "Demo Behavior" notes elsewhere in this file describe removed code and
   are obsolete (see Drift Entry 084).
 
@@ -13245,7 +13246,8 @@ Date: 2026-05-30
   `RewardRepository.getCoinHistory` now reads `data.items` (PaginatedList, pageSize 100) and maps
   `transactionId/transactionType/note/createdAt`; `Spent` and `Deducted` are outflows.
   Verified live 2026-11-22: Child → coin-history 200; Parent → coin-history, score-history, attendance-summary 200.
-- **Still no backend (not invented — PENDING, screens show their error state):** `families/{id}/goals` (+ `/{goalId}`,
+- **Status 2026-12-23:** `families/{id}/goals` (FF-106) and `families/{id}/members/grandchildren` now exist and return 200 on the live API.
+  Historical note (2026-11-22, no longer true for those two): **Still no backend (not invented — PENDING, screens show their error state):** `families/{id}/goals` (+ `/{goalId}`,
   FamilyGoalsScreen), `families/{id}/members/grandchildren` (Elder home, Child family, Elder appreciation),
   `families/{id}/tasks/exam-mode` (RoutineBuilder), `PUT children/{id}` weekly remark (WeeklyDigest — backend
   `UpdateChildRequest` has no remark field, so no wrapper was added to avoid overwriting the child profile). [VERIFY] spec.
@@ -13302,7 +13304,7 @@ Date: 2026-05-30
   "Live Data Only" rules. The many older "Demo:", "Demo Behavior" and "demo fallback" lines in this file's module
   sections are **historical and obsolete**. They were not rewritten one by one; treat §20.4 as authoritative.
 - **Exposed by the removal:** the child PIN change, the elder voice note and the emergency folder contacts were
-  demo-only features. They are now hidden and PENDING (§20.4).
+  demo-only features. They were hidden (§20.4); the PIN change and emergency contacts were restored 2026-12-23 (FF-054, FF-056); the voice note stays hidden (FF-055, needs S3).
 - **Recurrence risk:** Low, provided the CLAUDE.md "Live Data Only" rule (§5b) is followed.
 
 ### Drift Entry 083 — CalendarEventType Lookup Did Not Match the Event Enum (Sections 9, 22)
@@ -14617,7 +14619,7 @@ No hardcoded option arrays are permitted in live mode. Demo mode inline arrays a
 | Child | PARTIALLY IMPLEMENTED IN SOURCE | `ChildRepository.ts` now exposes `TaskType` / `TaskStatus` lookup hooks and maps live task completions/feedback acknowledgement payloads to the documented contracts; `ChildDetailScreen.tsx` now consumes both lookup lists as live child-task timeline filters | No browser/live visual verification yet; task-type filtering is constrained by current child task metadata because the existing source does not expose a dedicated task-type GUID/code on the task timeline DTO |
 | Elder | PARTIALLY IMPLEMENTED IN SOURCE | Calendar-event lookup hook added; appreciation payload aligned to live feedback contract; `ElderHomeScreen.tsx` now consumes `CalendarEventType` as live elder timeline filters | No browser/live visual verification yet; demo event-type lookup arrays still remain |
 | Reports | PARTIALLY IMPLEMENTED IN SOURCE | `ReportsRepository.ts` lookup hooks added; `WeeklyDigestScreen.tsx` now consumes `TaskType` and `CalendarEventType` as live report-focus filters | No browser/live visual verification yet; lookup filtering currently operates on the existing digest text payload shape |
-| Vault/Medical/Safety/Finance/Reports (Vault/Medical/Safety/Finance) | PENDING | None for this Phase 5 slice | MasterDataCodes / seeds / screen wiring still pending |
+| Vault/Medical/Safety/Finance/Reports (Vault/Medical/Safety/Finance) | IMPLEMENTED (2026-12-23) | DocumentCategory, HealthRecordType, SafeZoneType, FinanceCategory (codes 20–23) plus BloodGroup, AllergyCategory, ChronicCondition, SafetyAlertType (31–34) from GetMasters | Verified on the live API and on a phone (FF-085 … FF-088) |
 
   Each repository method that populates a dropdown or lookup list must be updated to call
   `POST /api/GetMasters`. Once integrated and verified, ALL hardcoded/mock arrays for that
@@ -14981,7 +14983,15 @@ The Mobile test and lint gates and the screen-by-screen audit are tracked separa
 
 Work order, phases and status: tracked only in the Tracker (sprints S1–S6 and the backlog). The 2026-11-20 audit plan and its P0–P13 phase list
 were folded into Tracker items and then deleted (decision `Tracker/knowledge/decisions/2026-12-06-single-source.md`).
-Next free SQL script number: `127` (scripts 001–126 exist; 087 intentionally absent — not required). Verified 2026-12-06.
+Next free SQL Server script number: `135` (scripts 001–134 exist; 087 intentionally absent). Live Supabase (PostgreSQL) migrations
+applied so far live in `FamilyFirst.Infrastructure/Data/PostgreSql/`: `128_LookupTables_FF165.sql`, `130_LookupTables_S2.sql`,
+`132_LookupTables_S3.sql`, `134_VaultFamilySettings_L2Config.sql` (plus the script 127 permission INSERT), each with a SQL Server
+copy under `Scripts/`. Verified 2026-12-23.
+
+**Verification policy (founder, 2026-12-23; FF-164, `Tracker/knowledge/rules/quality-gates.md` §5b).** Evidence for any item is
+taken only from the live system: the Render API and the Supabase database, on a phone or with live API calls. The LocalDB SQL
+tests above are therefore not used as evidence (FF-010 is recorded as "Cannot verify — live only"); unit tests remain compile
+and logic gates.
 
 ---
 
