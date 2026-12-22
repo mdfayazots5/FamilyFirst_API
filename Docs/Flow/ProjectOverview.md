@@ -14343,6 +14343,24 @@ Scripts: `111_CreateLookupTables_Level2.sql`, `112_SeedLookupTables_Level2.sql`,
 `114_AlterSP_GetMasterDataByCode_Level2.sql` (v1.3), `115_AlterSP_GetMasterDataByCodeInternal_Level2.sql` (v1.2).
 core SP branches are byte-identical to 085/086 (verified by diff).
 
+Task pillar and family relationship codes (24–25), added 2026-12-23 (FF-075, FF-078, FF-165):
+
+| Code | Enum | Table | Rows | `<Entity>Code` values |
+|---|---|---|---|---|
+| PillarTag | 24 | `tblPillarTag` | 5 | `TaskMetadata.AllowedPillarTags` (Study, Cleanliness, Discipline, ScreenControl, Responsibility) |
+| FamilyLinkType | 25 | `tblFamilyLinkType` | 13 | `LinkTypeValidator.AllowedLinkTypes` (Father … Aunt, incl. ArabicTeacher, MusicTeacher) |
+| RewardCategory | 26 | `tblRewardCategory` | 5 | `RewardCatalog.AllowedCategories` (FF-080) |
+| CalendarVisibility | 27 | `tblCalendarVisibility` | 5 | `CalendarService.AllowedVisibilityScopes` (Family, Parent, Child, Elder, Caregiver) (FF-081) |
+| CalendarReminder | 28 | `tblCalendarReminder` | 9 | minutes in `Create/UpdateEventRequestValidator.AllowedReminderMinutes` (5 … 4320) (FF-081) |
+| AdminFamilyStatus | 29 | `tblAdminFamilyStatus` | 2 | admin families `status` filter (Active, Flagged) (FF-083) |
+| CampaignSchedule | 30 | `tblCampaignSchedule` | 3 | minutes from now for `NotificationCampaignRequest.ScheduledFor` (0 = immediately, 60, 1440) (FF-083) |
+
+Both are static (not family-scoped; `StaticMasterData`). The mobile app no longer hardcodes these lists (`TaskRepository.getPillarTags`, `FamilyRepository.getLinkTypes`).
+
+FF-165 (same date): the TaskStatus lookup now equals the `TaskStatus` enum (PENDING, INPROGRESS, SUBMITTEDFORREVIEW, APPROVED, FLAGGED, MISSED; SortOrder = enum int; COMPLETED/REJECTED renamed, MISSED added) and AttendanceStatus equals the `AttendanceStatus` enum (HALFDAY renamed to LEFTEARLY).
+
+Scripts: live Supabase `PostgreSql/128_LookupTables_FF165.sql` (applied 2026-12-23; `Routines.sql` updated to match); SQL Server copies `128_CreateLookupTables_PillarTag_FamilyLinkType.sql`, `129_AlterSP_GetMasterDataByCode_PillarTag_FamilyLinkType.sql`. Codes 26–30: live `PostgreSql/130_LookupTables_S2.sql`; SQL Server `130_CreateLookupTables_S2.sql`, `131_AlterSP_GetMasterDataByCode_S2.sql`. Campaign audiences use the existing `Role` lookup (all roles except SuperAdmin).
+
 **Integration rule for P4/P8:** Vault/Medical/Safety/Finance/Reports entities still persist the code string/int, not the lookup FK. The UI sends the
 lookup GUID → service resolves via `IMasterDataResolver` (validates) → persist the row's `Code` (or enum int for
 DocumentCategory). No schema change to Vault/Medical/Safety/Finance/Reports entity tables is required.

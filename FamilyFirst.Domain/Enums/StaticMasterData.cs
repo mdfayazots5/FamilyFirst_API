@@ -9,7 +9,9 @@ public static class StaticMasterData
         nameof(MasterDataCodes.RewardType), nameof(MasterDataCodes.CoinTransactionType), nameof(MasterDataCodes.FeedbackRating),
         nameof(MasterDataCodes.CalendarEventType), nameof(MasterDataCodes.NotificationType), nameof(MasterDataCodes.OTPType),
         nameof(MasterDataCodes.DocumentCategory), nameof(MasterDataCodes.HealthRecordType), nameof(MasterDataCodes.SafeZoneType),
-        nameof(MasterDataCodes.FinanceCategory)
+        nameof(MasterDataCodes.FinanceCategory), nameof(MasterDataCodes.PillarTag), nameof(MasterDataCodes.FamilyLinkType),
+        nameof(MasterDataCodes.RewardCategory), nameof(MasterDataCodes.CalendarVisibility), nameof(MasterDataCodes.CalendarReminder),
+        nameof(MasterDataCodes.AdminFamilyStatus), nameof(MasterDataCodes.CampaignSchedule)
     };
 
     public static bool Contains(string code) => Codes.Contains(code);
