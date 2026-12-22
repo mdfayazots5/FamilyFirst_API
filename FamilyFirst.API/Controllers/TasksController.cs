@@ -24,15 +24,19 @@ public sealed class TasksController : ControllerBase
         Guid familyId,
         [FromQuery] Guid? childId,
         [FromQuery] DateOnly? date,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] bool all = false)
     {
-        var tasks = await _taskService.ListTasksAsync(
-            GetCurrentUserId(),
-            GetCurrentChildProfileId(),
-            familyId,
-            childId,
-            date,
-            cancellationToken);
+        // all=true: every current task for the routine builder (FLOW-002). Without it: tasks active on one date.
+        var tasks = all
+            ? await _taskService.ListRoutineTasksAsync(GetCurrentUserId(), familyId, childId, cancellationToken)
+            : await _taskService.ListTasksAsync(
+                GetCurrentUserId(),
+                GetCurrentChildProfileId(),
+                familyId,
+                childId,
+                date,
+                cancellationToken);
 
         return Ok(ApiResponse<IReadOnlyCollection<TaskItemDto>>.Success(tasks));
     }

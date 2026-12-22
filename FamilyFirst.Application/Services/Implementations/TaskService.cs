@@ -99,6 +99,33 @@ public sealed class TaskService : ITaskService
         return response;
     }
 
+    public async Task<IReadOnlyCollection<TaskItemDto>> ListRoutineTasksAsync(
+        Guid currentUserId,
+        Guid familyId,
+        Guid? childId,
+        CancellationToken cancellationToken)
+    {
+        // The routine builder is a Parent/FamilyAdmin screen; a Child reads tasks per date (ListTasksAsync).
+        var member = await EnsureParentOrFamilyAdminAsync(currentUserId, familyId, cancellationToken);
+        if (childId.HasValue)
+        {
+            await EnsureChildInFamilyAsync(childId.Value, familyId, cancellationToken);
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var taskItems = await _taskItemRepository.ListFamilyTasksAsync(familyId, cancellationToken);
+
+        var response = taskItems
+            .Where(taskItem => IsVisibleToChild(taskItem, childId))
+            .Where(taskItem => !taskItem.ActiveToDate.HasValue || DateOnly.FromDateTime(taskItem.ActiveToDate.Value) >= today)
+            .OrderBy(taskItem => taskItem.TimeBlock)
+            .ThenBy(taskItem => taskItem.TaskName)
+            .Select(ToTaskItemDto)
+            .ToArray();
+        LogApiCall(nameof(ListRoutineTasksAsync), new { currentUserId, familyId, childId, role = member.Role }, new { Count = response.Length });
+        return response;
+    }
+
     /// <summary>
     /// GET /api/families/{familyId}/members/grandchildren — read-only family-board summary for every child:
     /// today's tasks (same IsVisibleToChild / IsActiveForDate rules as ListTasksAsync) and how many the child has
