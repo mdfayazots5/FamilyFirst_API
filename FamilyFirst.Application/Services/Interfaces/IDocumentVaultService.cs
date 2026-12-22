@@ -64,6 +64,12 @@ public interface IDocumentVaultService
         Guid familyId,
         CancellationToken cancellationToken);
 
+    /// <summary>FF-056: the family's emergency contacts for the Emergency Folder; same access rule as the folder.</summary>
+    Task<IReadOnlyCollection<FamilyFirst.Application.DTOs.Admin.EmergencyContactDto>> GetEmergencyContactsAsync(
+        Guid currentUserId,
+        Guid familyId,
+        CancellationToken cancellationToken);
+
     Task<ShareLinkDto> CreateShareLinkAsync(
         Guid currentUserId,
         Guid familyId,
