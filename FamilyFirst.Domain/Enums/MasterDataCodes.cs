@@ -37,5 +37,17 @@ public enum MasterDataCodes
     DocumentCategory        = 20,
     HealthRecordType        = 21,
     SafeZoneType            = 22,
-    FinanceCategory         = 23
+    FinanceCategory         = 23,
+
+    // ── Task pillar and family relationship lookups (PostgreSql/128_LookupTables_FF165.sql, Scripts/128 + 129) ──
+    // Codes equal TaskMetadata.AllowedPillarTags and LinkTypeValidator.AllowedLinkTypes.
+    PillarTag               = 24,
+    FamilyLinkType          = 25,
+
+    // ── Sprint 2 lookups (PostgreSql/130_LookupTables_S2.sql, Scripts/130 + 131); codes equal the values the API accepts ──
+    RewardCategory          = 26,
+    CalendarVisibility      = 27,
+    CalendarReminder        = 28,
+    AdminFamilyStatus       = 29,
+    CampaignSchedule        = 30
 }

@@ -1283,6 +1283,153 @@ BEGIN
                 LIMIT 1
             ) AS result(c1, c2, c3, c4);
         END IF;
+    ELSIF rtrim(p_masterdatacode) COLLATE dbo.case_insensitive = 'PillarTag' THEN
+        IF p_code IS NULL THEN
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT pt."Id", pt."PillarTagName" AS "Name", pt."PillarTagCode" AS "Code", pt."SortOrder"
+                            FROM dbo."tblPillarTag" pt
+                            WHERE pt."IsDeleted" = false AND pt."IsPublished" = p_ispublished
+                              AND (p_searchword IS NULL OR pt."PillarTagName" ILIKE ('%' || p_searchword || '%') COLLATE pg_catalog."und-x-icu" ESCAPE '')
+                            ORDER BY pt."SortOrder" NULLS FIRST
+            ) AS result(c1, c2, c3, c4);
+        ELSE
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT pt."Id", pt."PillarTagName" AS "Name", pt."PillarTagCode" AS "Code", pt."SortOrder"
+                            FROM dbo."tblPillarTag" pt
+                            WHERE pt."IsDeleted" = false AND pt."IsPublished" = p_ispublished AND pt."Id" = p_parsedcode
+                LIMIT 1
+            ) AS result(c1, c2, c3, c4);
+        END IF;
+    ELSIF rtrim(p_masterdatacode) COLLATE dbo.case_insensitive = 'FamilyLinkType' THEN
+        IF p_code IS NULL THEN
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT flt."Id", flt."FamilyLinkTypeName" AS "Name", flt."FamilyLinkTypeCode" AS "Code", flt."SortOrder"
+                            FROM dbo."tblFamilyLinkType" flt
+                            WHERE flt."IsDeleted" = false AND flt."IsPublished" = p_ispublished
+                              AND (p_searchword IS NULL OR flt."FamilyLinkTypeName" ILIKE ('%' || p_searchword || '%') COLLATE pg_catalog."und-x-icu" ESCAPE '')
+                            ORDER BY flt."SortOrder" NULLS FIRST
+            ) AS result(c1, c2, c3, c4);
+        ELSE
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT flt."Id", flt."FamilyLinkTypeName" AS "Name", flt."FamilyLinkTypeCode" AS "Code", flt."SortOrder"
+                            FROM dbo."tblFamilyLinkType" flt
+                            WHERE flt."IsDeleted" = false AND flt."IsPublished" = p_ispublished AND flt."Id" = p_parsedcode
+                LIMIT 1
+            ) AS result(c1, c2, c3, c4);
+        END IF;
+    ELSIF rtrim(p_masterdatacode) COLLATE dbo.case_insensitive = 'RewardCategory' THEN
+        IF p_code IS NULL THEN
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT rc."Id", rc."RewardCategoryName" AS "Name", rc."RewardCategoryCode" AS "Code", rc."SortOrder"
+                            FROM dbo."tblRewardCategory" rc
+                            WHERE rc."IsDeleted" = false AND rc."IsPublished" = p_ispublished
+                              AND (p_searchword IS NULL OR rc."RewardCategoryName" ILIKE ('%' || p_searchword || '%') COLLATE pg_catalog."und-x-icu" ESCAPE '')
+                            ORDER BY rc."SortOrder" NULLS FIRST
+            ) AS result(c1, c2, c3, c4);
+        ELSE
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT rc."Id", rc."RewardCategoryName" AS "Name", rc."RewardCategoryCode" AS "Code", rc."SortOrder"
+                            FROM dbo."tblRewardCategory" rc
+                            WHERE rc."IsDeleted" = false AND rc."IsPublished" = p_ispublished AND rc."Id" = p_parsedcode
+                LIMIT 1
+            ) AS result(c1, c2, c3, c4);
+        END IF;
+    ELSIF rtrim(p_masterdatacode) COLLATE dbo.case_insensitive = 'CalendarVisibility' THEN
+        IF p_code IS NULL THEN
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT cv."Id", cv."CalendarVisibilityName" AS "Name", cv."CalendarVisibilityCode" AS "Code", cv."SortOrder"
+                            FROM dbo."tblCalendarVisibility" cv
+                            WHERE cv."IsDeleted" = false AND cv."IsPublished" = p_ispublished
+                              AND (p_searchword IS NULL OR cv."CalendarVisibilityName" ILIKE ('%' || p_searchword || '%') COLLATE pg_catalog."und-x-icu" ESCAPE '')
+                            ORDER BY cv."SortOrder" NULLS FIRST
+            ) AS result(c1, c2, c3, c4);
+        ELSE
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT cv."Id", cv."CalendarVisibilityName" AS "Name", cv."CalendarVisibilityCode" AS "Code", cv."SortOrder"
+                            FROM dbo."tblCalendarVisibility" cv
+                            WHERE cv."IsDeleted" = false AND cv."IsPublished" = p_ispublished AND cv."Id" = p_parsedcode
+                LIMIT 1
+            ) AS result(c1, c2, c3, c4);
+        END IF;
+    ELSIF rtrim(p_masterdatacode) COLLATE dbo.case_insensitive = 'CalendarReminder' THEN
+        IF p_code IS NULL THEN
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT cr."Id", cr."CalendarReminderName" AS "Name", cr."CalendarReminderCode" AS "Code", cr."SortOrder"
+                            FROM dbo."tblCalendarReminder" cr
+                            WHERE cr."IsDeleted" = false AND cr."IsPublished" = p_ispublished
+                              AND (p_searchword IS NULL OR cr."CalendarReminderName" ILIKE ('%' || p_searchword || '%') COLLATE pg_catalog."und-x-icu" ESCAPE '')
+                            ORDER BY cr."SortOrder" NULLS FIRST
+            ) AS result(c1, c2, c3, c4);
+        ELSE
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT cr."Id", cr."CalendarReminderName" AS "Name", cr."CalendarReminderCode" AS "Code", cr."SortOrder"
+                            FROM dbo."tblCalendarReminder" cr
+                            WHERE cr."IsDeleted" = false AND cr."IsPublished" = p_ispublished AND cr."Id" = p_parsedcode
+                LIMIT 1
+            ) AS result(c1, c2, c3, c4);
+        END IF;
+    ELSIF rtrim(p_masterdatacode) COLLATE dbo.case_insensitive = 'AdminFamilyStatus' THEN
+        IF p_code IS NULL THEN
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT afs."Id", afs."AdminFamilyStatusName" AS "Name", afs."AdminFamilyStatusCode" AS "Code", afs."SortOrder"
+                            FROM dbo."tblAdminFamilyStatus" afs
+                            WHERE afs."IsDeleted" = false AND afs."IsPublished" = p_ispublished
+                              AND (p_searchword IS NULL OR afs."AdminFamilyStatusName" ILIKE ('%' || p_searchword || '%') COLLATE pg_catalog."und-x-icu" ESCAPE '')
+                            ORDER BY afs."SortOrder" NULLS FIRST
+            ) AS result(c1, c2, c3, c4);
+        ELSE
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT afs."Id", afs."AdminFamilyStatusName" AS "Name", afs."AdminFamilyStatusCode" AS "Code", afs."SortOrder"
+                            FROM dbo."tblAdminFamilyStatus" afs
+                            WHERE afs."IsDeleted" = false AND afs."IsPublished" = p_ispublished AND afs."Id" = p_parsedcode
+                LIMIT 1
+            ) AS result(c1, c2, c3, c4);
+        END IF;
+    ELSIF rtrim(p_masterdatacode) COLLATE dbo.case_insensitive = 'CampaignSchedule' THEN
+        IF p_code IS NULL THEN
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT cs."Id", cs."CampaignScheduleName" AS "Name", cs."CampaignScheduleCode" AS "Code", cs."SortOrder"
+                            FROM dbo."tblCampaignSchedule" cs
+                            WHERE cs."IsDeleted" = false AND cs."IsPublished" = p_ispublished
+                              AND (p_searchword IS NULL OR cs."CampaignScheduleName" ILIKE ('%' || p_searchword || '%') COLLATE pg_catalog."und-x-icu" ESCAPE '')
+                            ORDER BY cs."SortOrder" NULLS FIRST
+            ) AS result(c1, c2, c3, c4);
+        ELSE
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT cs."Id", cs."CampaignScheduleName" AS "Name", cs."CampaignScheduleCode" AS "Code", cs."SortOrder"
+                            FROM dbo."tblCampaignSchedule" cs
+                            WHERE cs."IsDeleted" = false AND cs."IsPublished" = p_ispublished AND cs."Id" = p_parsedcode
+                LIMIT 1
+            ) AS result(c1, c2, c3, c4);
+        END IF;
     END IF;
 END;
 $routine$;
