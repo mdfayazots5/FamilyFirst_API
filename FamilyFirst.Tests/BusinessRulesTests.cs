@@ -2,6 +2,7 @@ using System.Text.Json;
 using FamilyFirst.API.Middleware;
 using FamilyFirst.Application.Common.Exceptions;
 using FamilyFirst.Application.DTOs.Attendance;
+using FamilyFirst.Application.DTOs.Finance;
 using FamilyFirst.Application.DTOs.Reward;
 using FamilyFirst.Application.DTOs.Task;
 using FamilyFirst.Application.Services.Implementations;
@@ -320,16 +321,41 @@ public sealed class BusinessRulesTests
         setup.Mock<ITaskItemRepository>().Verify(repo => repo.AddAsync(It.IsAny<TaskItem>(), default), Times.Never);
     }
 
+    [Fact]
+    public async Task Finance_access_tells_a_parent_who_is_not_the_manager_without_a_denied_read()
+    {
+        var setup = new Setup(UserRole.Parent);
+        setup.Mock<IFinanceRepository>().Setup(repo => repo.GetSettingsAsync(setup.Family.Id, default))
+            .ReturnsAsync(new FinanceSetting { IsModuleEnabled = true, CfoFamilyMemberId = 999 });
+
+        var access = await setup.Finance().GetAccessAsync(setup.UserId, setup.Family.Id, default);
+
+        access.Should().Be(new FinanceAccessDto(IsFinanceManager: false, IsModuleEnabled: true));
+    }
+
+    [Fact]
+    public async Task Finance_access_recognises_the_finance_manager()
+    {
+        var setup = new Setup(UserRole.Parent);
+        setup.Mock<IFinanceRepository>().Setup(repo => repo.GetSettingsAsync(setup.Family.Id, default))
+            .ReturnsAsync(new FinanceSetting { IsModuleEnabled = true, CfoFamilyMemberId = setup.Member.InternalId });
+
+        var access = await setup.Finance().GetAccessAsync(setup.UserId, setup.Family.Id, default);
+
+        access.IsFinanceManager.Should().BeTrue();
+    }
+
     private sealed class Setup
     {
         private readonly Dictionary<Type, Mock> _mocks = [];
         public Guid UserId { get; } = Guid.NewGuid();
         public Family Family { get; } = new() { InternalId = 10 };
         public TeacherProfile Teacher { get; }
+        public FamilyMember Member { get; }
 
         public Setup(UserRole role)
         {
-            var member = new FamilyMember { Role = role, UserId = 20, FamilyId = Family.InternalId };
+            var member = Member = new FamilyMember { Role = role, UserId = 20, FamilyId = Family.InternalId, InternalId = 40 };
             Teacher = new TeacherProfile { InternalId = 30, Family = Family };
             Mock<IFamilyMemberRepository>().Setup(repo => repo.GetActiveByFamilyAndUserAsync(Family.Id, UserId, default)).ReturnsAsync(member);
             Mock<ITeacherProfileRepository>().Setup(repo => repo.GetByFamilyMemberIdAsync(member.Id, default)).ReturnsAsync(Teacher);
@@ -371,6 +397,9 @@ public sealed class BusinessRulesTests
         public RewardService Rewards() => new(Get<IRewardRepository>(), Get<IRewardRedemptionRepository>(), Get<IFamilyMemberRepository>(),
             Get<IChildProfileRepository>(), Get<ICoinService>(), Get<IPushNotificationService>(), Get<IApiLogService>(),
             Get<IPermissionService>(), Get<IErrorCodeService>(), Get<IMasterDataResolver>());
+
+        public FinanceService Finance() => new(Get<IFinanceRepository>(), Get<IFamilyMemberRepository>(), Get<IUserRepository>(),
+            Get<INotificationRepository>(), Get<IApiLogService>(), Get<IPermissionService>(), Get<IErrorCodeService>(), Get<IMasterDataResolver>());
 
         public TaskService Tasks() => new(Get<ITaskItemRepository>(), Get<IFamilyMemberRepository>(), Get<IChildProfileRepository>(),
             Get<ICoinService>(), Get<ITaskCompletionRepository>(), Get<IPushNotificationService>(), Get<IS3StorageService>(),

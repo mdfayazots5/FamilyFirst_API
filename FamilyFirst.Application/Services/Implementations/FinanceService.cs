@@ -45,6 +45,21 @@ public sealed class FinanceService : IFinanceService
 
     // ── Dashboard ──────────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// FF-155: the Finance screens called the dashboard and budget first and showed the private state on 403, so a
+    /// normal visit by a Parent who is not the finance manager produced two denied reads. Any active family member may
+    /// ask this instead; it reveals no amounts.
+    /// </summary>
+    public async Task<FinanceAccessDto> GetAccessAsync(Guid currentUserId, Guid familyId, CancellationToken cancellationToken)
+    {
+        _ = await _memberRepository.GetActiveByFamilyAndUserAsync(familyId, currentUserId, cancellationToken)
+            ?? throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Permission_Denied, cancellationToken));
+
+        var settings = await _financeRepository.GetSettingsAsync(familyId, cancellationToken);
+        var isManager = settings is not null && await IsCfoAsync(currentUserId, familyId, cancellationToken);
+        return new FinanceAccessDto(isManager, settings?.IsModuleEnabled == true);
+    }
+
     public async Task<FinanceDashboardDto> GetDashboardAsync(
         Guid currentUserId, Guid familyId, CancellationToken cancellationToken)
     {

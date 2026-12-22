@@ -8013,6 +8013,21 @@ other adult sees only what their privacy tier permits.
 
 ---
 
+#### GET /api/families/{familyId}/finance/access
+
+| Field | Value |
+|---|---|
+| Auth required | YES |
+| Role gate | Any active member of the family |
+
+Added 2026-12-23 (FF-155). Tells the app what the caller may see in Finance, so the Finance screens show the private state instead of calling the dashboard or budget and receiving 403. Reveals no amounts.
+
+**Response DTO — `ApiResponse<FinanceAccessDto>`:** `{ isFinanceManager: bool, isModuleEnabled: bool }`. `isFinanceManager` is true only for the member set as finance manager (`FinanceSetting.CfoFamilyMemberId`).
+
+**Error cases:** 403 if the caller is not an active member of the family.
+
+---
+
 #### GET /api/families/{familyId}/finance/dashboard
 
 | Field | Value |
