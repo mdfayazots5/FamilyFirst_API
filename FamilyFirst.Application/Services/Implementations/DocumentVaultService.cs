@@ -316,6 +316,42 @@ public sealed class DocumentVaultService : IDocumentVaultService
         return response;
     }
 
+    /// <summary>
+    /// FF-056: emergency contacts (set by the FamilyAdmin in Emergency Access, max 3) shown in the Emergency Folder.
+    /// Same access as GetEmergencyDocumentsAsync: Parent/FamilyAdmin, or anyone when the family chose NoLogin.
+    /// </summary>
+    public async Task<IReadOnlyCollection<FamilyFirst.Application.DTOs.Admin.EmergencyContactDto>> GetEmergencyContactsAsync(
+        Guid currentUserId,
+        Guid familyId,
+        CancellationToken cancellationToken)
+    {
+        var settings = await _vaultRepository.GetVaultFamilySettingsAsync(familyId, cancellationToken);
+        if (currentUserId != Guid.Empty)
+        {
+            await EnsureParentOrAdminAsync(currentUserId, familyId, cancellationToken);
+        }
+        else if (settings?.EmergencyAccessMode != EmergencyAccessMode.NoLogin)
+        {
+            throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Permission_Denied, cancellationToken));
+        }
+
+        IReadOnlyCollection<FamilyFirst.Application.DTOs.Admin.EmergencyContactDto> contacts;
+        try
+        {
+            contacts = string.IsNullOrWhiteSpace(settings?.EmergencyContactsJson)
+                ? Array.Empty<FamilyFirst.Application.DTOs.Admin.EmergencyContactDto>()
+                : JsonSerializer.Deserialize<FamilyFirst.Application.DTOs.Admin.EmergencyContactDto[]>(settings.EmergencyContactsJson)
+                  ?? Array.Empty<FamilyFirst.Application.DTOs.Admin.EmergencyContactDto>();
+        }
+        catch (JsonException)
+        {
+            contacts = Array.Empty<FamilyFirst.Application.DTOs.Admin.EmergencyContactDto>();
+        }
+
+        LogApiCall(nameof(GetEmergencyContactsAsync), new { familyId }, new { Count = contacts.Count });
+        return contacts;
+    }
+
     public async Task<ShareLinkDto> CreateShareLinkAsync(
         Guid currentUserId,
         Guid familyId,

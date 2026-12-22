@@ -110,6 +110,16 @@ public sealed class DocumentVaultController : ControllerBase
         return Ok(ApiResponse<IReadOnlyCollection<DocumentDto>>.Success(result));
     }
 
+    [AllowAnonymous] // FF-056: same rule as the emergency folder (anonymous only for EmergencyAccessMode = NoLogin)
+    [HttpGet("families/{familyId:guid}/vault/emergency/contacts")]
+    public async Task<ActionResult<ApiResponse<IReadOnlyCollection<FamilyFirst.Application.DTOs.Admin.EmergencyContactDto>>>> GetEmergencyContacts(
+        Guid familyId,
+        CancellationToken cancellationToken)
+    {
+        var result = await _vaultService.GetEmergencyContactsAsync(GetCurrentUserId(), familyId, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyCollection<FamilyFirst.Application.DTOs.Admin.EmergencyContactDto>>.Success(result));
+    }
+
     [AllowAnonymous] // Anonymous only when the family set EmergencyAccessMode = NoLogin (enforced in service)
     [HttpGet("families/{familyId:guid}/vault/emergency")]
     public async Task<ActionResult<ApiResponse<IReadOnlyCollection<DocumentDto>>>> GetEmergencyDocuments(

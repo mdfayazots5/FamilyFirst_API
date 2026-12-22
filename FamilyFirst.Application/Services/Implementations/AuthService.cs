@@ -181,6 +181,17 @@ public sealed class AuthService : IAuthService
         var user = await _userRepository.GetByIdAsync(currentUserId, cancellationToken)
             ?? throw new NotFoundException(await _errorCodeService.GetMessageAsync(FamilyFirstErrorCode.User_Not_Found, cancellationToken: cancellationToken));
 
+        // FF-054: changing an existing PIN needs the current one (wrong or missing → the same invalid-PIN error as sign-in).
+        if (!string.IsNullOrWhiteSpace(user.PinHash)
+            && (string.IsNullOrWhiteSpace(request.CurrentPin) || !VerifyPin(request.CurrentPin, user.PinHash)))
+        {
+            // A validation error (400), not 401: the app treats 401 as an expired session and would sign the user out.
+            throw new ValidationException(new Dictionary<string, string[]>
+            {
+                [nameof(SetPinRequest.CurrentPin)] = new[] { "Your current PIN is not correct." }
+            });
+        }
+
         user.PinHash = HashPin(request.Pin);
         await _userRepository.UpdateAsync(user, cancellationToken);
 

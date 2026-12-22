@@ -623,6 +623,9 @@ The OTP store enforces the rolling request limit in SQL. Middleware writes the 4
 
 ---
 
+
+**2026-12-23 (FF-054):** optional `currentPin` field. When the account already has a PIN, `currentPin` is required and must match, otherwise 400 Validation (`CurrentPin`: "Your current PIN is not correct."); 400 rather than 401 so the app does not treat it as an expired session. Mobile: Child Settings → Change PIN (`AuthRepository.setPin`).
+
 #### POST /api/auth/verify-pin
 
 | Field | Value |
@@ -6290,6 +6293,12 @@ Includes all metadata, version history, linked reminders, and presigned download
 - Presigned URL TTL: **15 minutes** (confirmed — Phase 09 established pattern).
 - S3 key format: `family/{familyId}/vault/{category}/{GUID}.{ext}` (derived from Phase 09: `family/{familyId}/tasks/{taskId}/{GUID}.jpg`).
 - Bucket and region resolved from `appsettings.json Aws` section — same config as Phase 09.
+
+---
+
+#### GET /api/families/{familyId}/vault/emergency/contacts
+
+Added 2026-12-23 (FF-056). The family's emergency contacts (`EmergencyContactDto[]`: name, phoneNumber, relationship; max 3, set by the FamilyAdmin in Emergency Access) for the Emergency Folder. Same access rule as the emergency folder: Parent/FamilyAdmin, or anonymous when `EmergencyAccessMode = NoLogin`; otherwise 403. Mobile caches it sealed in the emergency offline store so it opens offline.
 
 ---
 
