@@ -1,5 +1,6 @@
 using FamilyFirst.Application.Services.Interfaces;
 using FamilyFirst.Domain.Entities;
+using FamilyFirst.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace FamilyFirst.Infrastructure.Data.Repositories.Implementations;
@@ -31,8 +32,11 @@ public sealed class CalendarEventRepository : ICalendarEventRepository
         DateTime? toDate,
         CancellationToken cancellationToken)
     {
+        // Family goals are stored as calendar events but are not calendar items: every calendar list
+        // (calendar screen, upcoming, weekly digest) excludes them. Goals are read via ListFamilyGoalsAsync.
         var query = QueryEvents()
-            .Where(calendarEvent => calendarEvent.Family!.Id == familyId);
+            .Where(calendarEvent => calendarEvent.Family!.Id == familyId)
+            .Where(calendarEvent => calendarEvent.EventType != EventType.FamilyGoal);
 
         if (fromDate.HasValue)
         {
@@ -46,6 +50,18 @@ public sealed class CalendarEventRepository : ICalendarEventRepository
         }
 
         return await query
+            .OrderBy(calendarEvent => calendarEvent.StartDateTime)
+            .ThenBy(calendarEvent => calendarEvent.EventTitle)
+            .ToArrayAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<CalendarEvent>> ListFamilyGoalsAsync(
+        Guid familyId,
+        CancellationToken cancellationToken)
+    {
+        return await QueryEvents()
+            .Where(calendarEvent => calendarEvent.Family!.Id == familyId)
+            .Where(calendarEvent => calendarEvent.EventType == EventType.FamilyGoal && calendarEvent.IsActive)
             .OrderBy(calendarEvent => calendarEvent.StartDateTime)
             .ThenBy(calendarEvent => calendarEvent.EventTitle)
             .ToArrayAsync(cancellationToken);

@@ -59,6 +59,9 @@ public interface ICalendarEventRepository
         DateTime? toDate,
         CancellationToken cancellationToken);
 
+    /// <summary>Active family goals (EventType.FamilyGoal) for one family. ListByFamilyAsync excludes them.</summary>
+    Task<IReadOnlyCollection<CalendarEvent>> ListFamilyGoalsAsync(Guid familyId, CancellationToken cancellationToken);
+
     Task<CalendarEvent?> GetBirthdayEventAsync(
         Guid familyId,
         Guid linkedChildProfileId,
