@@ -130,6 +130,8 @@ public sealed class CalendarService : ICalendarService
             throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Permission_Denied, cancellationToken));
         }
 
+        await EnsureNotFamilyGoalTypeAsync(request.EventType, cancellationToken);
+
         var linkedChildInternalId = await ResolveLinkedChildInternalIdAsync(request.LinkedChildProfileId, familyId, cancellationToken);
 
         var calendarEvent = new CalendarEvent
@@ -172,6 +174,7 @@ public sealed class CalendarService : ICalendarService
         var calendarEvent = await GetEventOrThrowAsync(eventId, member.FamilyId, cancellationToken);
 
         await EnsureCanEditAsync(calendarEvent, member, currentUserId, cancellationToken);
+        await EnsureNotFamilyGoalTypeAsync(request.EventType, cancellationToken);
         var linkedChildInternalId = await ResolveLinkedChildInternalIdAsync(request.LinkedChildProfileId, familyId, cancellationToken);
 
         calendarEvent.EventTitle = request.EventTitle.Trim();
@@ -416,8 +419,29 @@ public sealed class CalendarService : ICalendarService
 
     private async Task<CalendarEvent> GetEventOrThrowAsync(Guid eventId, long familyId, CancellationToken cancellationToken)
     {
-        return await _calendarEventRepository.GetByIdForFamilyAsync(eventId, familyId, cancellationToken)
-            ?? throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Not_Found, cancellationToken));
+        var calendarEvent = await _calendarEventRepository.GetByIdForFamilyAsync(eventId, familyId, cancellationToken);
+
+        // A family goal is stored as a calendar event but owned by FamilyGoalService: the calendar endpoints
+        // must not show, edit or delete it (an edit here would overwrite the goal metadata JSON).
+        if (calendarEvent is null || calendarEvent.EventType == EventType.FamilyGoal)
+        {
+            throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Not_Found, cancellationToken));
+        }
+
+        return calendarEvent;
+    }
+
+    /// <summary>Goals are created through /api/families/{familyId}/goals only (FamilyGoalService).</summary>
+    private async Task EnsureNotFamilyGoalTypeAsync(EventType eventType, CancellationToken cancellationToken)
+    {
+        if (eventType == EventType.FamilyGoal)
+        {
+            throw new ValidationException(
+                new Dictionary<string, string[]>
+                {
+                    ["EventType"] = new[] { await GetMessageAsync(FamilyFirstErrorCode.Validation_Error, cancellationToken) }
+                });
+        }
     }
 
     private async Task<FamilyMember> EnsureFamilyMemberAsync(

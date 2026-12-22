@@ -4925,6 +4925,54 @@ Trigger       : Creator or FamilyAdmin removes an event
 
 ---
 
+### 9.8 Family Goals (built 2026-12-22, FF-106)
+
+**Design (Tech Spec P-11):** a goal is a `tblCalendarEvent` row with `EventType = 9` (`EventType.FamilyGoal`). No new table and no schema change: `EventType` is a plain INT with no CHECK constraint. `FamilyGoal` is **not** in `tblCalendarEventType`, so it is never a calendar picker option.
+
+| Column | Goal meaning |
+|---|---|
+| `EventTitle` | Title (1–100) |
+| `StartDateTime` | Deadline date at 00:00 UTC (`IsAllDay = 1`, `EndDateTime = NULL`) |
+| `Description` | JSON `{"description","targetValue","currentValue","unit","reward"}` (camelCase, non-ASCII kept unescaped; must fit NVARCHAR(1024)) |
+| `VisibilityScope` | Always `Family` |
+| `CreatedByUserId` | Creator (used by the delete rule) |
+
+```
+Flow Name:         Family goals — list / create / update / delete
+Entry Points:      /parent/goals (FamilyGoalsScreen; links on ParentHome), /child/family (ChildFamilyScreen, read-only)
+UI Trigger:        Screen load; "Add goal" form; per-goal "Update" progress form
+API Endpoint:      GET    /api/families/{familyId}/goals            → ApiResponse<FamilyGoalDto[]> (plain array, not paginated: immutable mobile contract)
+                   POST   /api/families/{familyId}/goals            → 201 ApiResponse<FamilyGoalDto>
+                   PUT    /api/families/{familyId}/goals/{goalId}   → 200 ApiResponse<FamilyGoalDto>
+                   DELETE /api/families/{familyId}/goals/{goalId}   → 200 ApiResponse<bool> (soft delete; no mobile caller yet)
+Request DTO:       CreateFamilyGoalRequest { title (req, ≤100), description? (≤400), targetValue (req, 1–1,000,000),
+                   currentValue? (0–1,000,000, default 0), unit (req, ≤30), deadline (req, DateOnly "YYYY-MM-DD", not before today IST),
+                   reward? (≤100) }
+                   UpdateFamilyGoalRequest: same fields, all optional; a null field keeps its saved value.
+Response DTO:      FamilyGoalDto { id, title, description, targetValue, currentValue, unit, deadline (YYYY-MM-DD), reward,
+                   status: "Active" | "Completed" | "Failed" }
+Validation Rules:  FluentValidation (FamilyGoalRequestValidators.cs). Service: deadline ≥ today (IST, UTC+05:30) on create;
+                   serialised metadata ≤ 1024 chars → 400 Validation_Error.
+DB Tables:         tblCalendarEvent (read/write), tblEventReminder (none written; graph methods reused)
+Business Rules:    status is computed, never stored: Completed when currentValue ≥ targetValue; else Failed when deadline < today (IST);
+                   else Active. Progress is collaborative: any Parent/FamilyAdmin may update any goal. Delete: FamilyAdmin, or the
+                   creating Parent.
+Role Gate:         Read: Parent, FamilyAdmin, Child, Elder. Write: Parent, FamilyAdmin + IPermissionService
+                   Calendar(8)·CreateUpdate(2) / Delete(3). Teacher, SuperAdmin → 403 Permission_Denied.
+Failure Cases:     401 Invalid_Token · 403 Permission_Denied (role / not a member) · 404 Not_Found (missing, deleted, or not a
+                   FamilyGoal event) · 400 Validation_Error
+React Screen(s):   features/family/screens/FamilyGoalsScreen.tsx (/parent/goals), features/child/screens/ChildFamilyScreen.tsx
+                   (/child/family). Repository: features/family/repositories/FamilyGoalRepository.ts.
+Notes on Drift:    Before 2026-12-22 no backend existed and the read returned 404 (audit FF-102 MOB-004).
+```
+
+**Calendar isolation (do not regress):**
+- `CalendarEventRepository.ListByFamilyAsync` excludes `FamilyGoal`, so the calendar list, upcoming events and the weekly digest never show goals. Goals are read only through `ListFamilyGoalsAsync`.
+- `CalendarService` returns 404 for a goal id on GET/PUT/DELETE `/calendar/events/{id}`, and refuses `EventType = FamilyGoal` on calendar create/update (400). A calendar edit would overwrite the goal JSON.
+- The generic search routine `dbo.uspgetcalendareventbysearch` (GetDataBySearch) does not filter type 9. No mobile screen calls it [VERIFY before using it for calendar search].
+
+---
+
 ## 10. Notification Engine
 
 ### 10.1 Module Purpose
@@ -13144,7 +13192,7 @@ Date: 2026-05-30
     the screen (error state only if every section fails). Child sibling filter uses `user.childProfileId`.
   - CoinsRewardsScreen renders `<RewardIcon code=…/>` (never the raw code) and shows "N more coins" instead of "Ready"
     when the balance is short.
-- **Still pending:** Family Goals backend (`/families/{id}/goals`) — section shows empty until built.
+- **Resolved 2026-12-22 (FF-106):** Family Goals backend built — see §9.8. Until then the read returned 404.
 - Verified live 2026-11-22: Child + Elder → grandchildren 200, appreciations 200, other feedback types 403;
   Child → redemptions 200.
 

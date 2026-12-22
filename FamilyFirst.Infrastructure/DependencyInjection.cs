@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<IFeedbackService, FeedbackService>();
         services.AddScoped<IRewardService, RewardService>();
         services.AddScoped<ICalendarService, CalendarService>();
+        services.AddScoped<IFamilyGoalService, FamilyGoalService>();
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IAdminService, AdminService>();
         services.AddScoped<IFamilyAdminService, FamilyAdminService>();

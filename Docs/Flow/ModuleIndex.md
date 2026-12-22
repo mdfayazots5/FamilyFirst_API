@@ -77,6 +77,7 @@ FamilyFirst is one project, so there are no Level 1 / Level 2 groupings (founder
 | Teacher Feedback | `FeedbackController` | `src/features/teacher/` | Backend Ph11–12 · React Ph11–12 |
 | Rewards & Coins | `RewardsController` | `src/features/child/`, `src/features/parent/` | Backend Ph10, 13–14 · React Ph10, 13 |
 | Family Calendar | `CalendarController` | `src/features/calendar/` | Backend Ph15–16 · React Ph14–15 |
+| Family Goals (§9.8) | `FamilyGoalsController` | `src/features/family/` (`FamilyGoalsScreen`), `src/features/child/` (`ChildFamilyScreen`) | FF-106 (2026-12-22), stored as calendar events |
 | Notification Preferences | `NotificationsController` | `src/features/notifications/` | Backend Ph16–17 · React Ph17 |
 | Admin Configuration | `AdminController`, `FamilyAdminController` | `src/features/admin/`, `src/features/family_admin/` | Backend Ph19–20 · React Ph19–20 |
 | Document Vault | `DocumentVaultController` | `src/features/vault/` | Build priority 1 |
