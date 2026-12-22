@@ -251,6 +251,15 @@ public sealed class FinanceRepository : IFinanceRepository
                 && t.ParsedAt >= monthStart)
             .SumAsync(t => (decimal?)t.Amount ?? 0m, ct);
 
+    public async Task<(decimal Income, decimal Spend)> GetTotalsAsync(Guid familyId, DateTime fromUtc, DateTime toUtcExclusive, CancellationToken ct)
+    {
+        var rows = QueryConsentedTransactions()
+            .Where(t => t.Family.Id == familyId && t.ParsedAt >= fromUtc && t.ParsedAt < toUtcExclusive);
+        var income = await rows.Where(t => t.TransactionType == "Credit").SumAsync(t => (decimal?)t.Amount ?? 0m, ct);
+        var spend  = await rows.Where(t => t.TransactionType == "Debit").SumAsync(t => (decimal?)t.Amount ?? 0m, ct);
+        return (income, spend);
+    }
+
     public Task<decimal> GetTotalIncomeMtdAsync(Guid familyId, DateTime monthStart, CancellationToken ct) =>
         QueryConsentedTransactions()
             .Where(t => t.Family.Id == familyId

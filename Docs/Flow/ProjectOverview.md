@@ -8791,7 +8791,7 @@ and finance data when those modules are enabled.)*
 | `FeedbackResolutionRate` | `decimal` | Acknowledged / Total feedback (0.0–1.0) |
 | `ExpiringDocuments` | `ExpiringDocumentItemDto[]` | Docs with `ExpiryDate ≤ 30 days` from report end date |
 | `HealthReminders` | `HealthReminderItemDto[]` | Vaccinations, medications, follow-ups due; empty if Medical module not enabled |
-| `FinanceSnapshot` | `MonthlyFinanceSnapshotDto?` | NULL when Finance module not enabled or CFO consent not given |
+| `FinanceSnapshot` | `MonthlyFinanceSnapshotDto?` | Filled since 2026-12-23 (FF-090) by `FinanceService.GetMonthlySnapshotAsync`. NULL unless the reader is the finance manager (`CfoFamilyMemberId`) and the module is enabled. Amounts from members with Accepted consent only, for the report month; `TopCategory` NULL when any consenting member chose privacy tier 3 (totals only); `AlertCount` uses the dashboard rule (spend > 90% / 100% of income). |
 | `GeneratedAt` | `DateTime` | UTC timestamp of report generation |
 | `NarrativeHeadline` | `string` | Auto-generated narrative headline — e.g., "Your family had its best attendance month yet" |
 

@@ -60,6 +60,26 @@ public sealed class FinanceService : IFinanceService
         return new FinanceAccessDto(isManager, settings?.IsModuleEnabled == true);
     }
 
+    public async Task<FamilyFirst.Application.DTOs.Reports.MonthlyFinanceSnapshotDto?> GetMonthlySnapshotAsync(
+        Guid currentUserId, Guid familyId, DateTime fromUtc, DateTime toUtcExclusive, CancellationToken cancellationToken)
+    {
+        var settings = await _financeRepository.GetSettingsAsync(familyId, cancellationToken);
+        if (settings is null || !settings.IsModuleEnabled || !await IsCfoAsync(currentUserId, familyId, cancellationToken))
+            return null;
+
+        // Amounts come only from members whose consent is Accepted (QueryConsentedTransactions).
+        var (income, spend) = await _financeRepository.GetTotalsAsync(familyId, fromUtc, toUtcExclusive, cancellationToken);
+        var categories = await _financeRepository.GetCategorySpendAsync(familyId, fromUtc, toUtcExclusive.AddTicks(-1), cancellationToken);
+        var consents = await _financeRepository.ListConsentsByFamilyAsync(familyId, cancellationToken);
+        // Privacy tier 3 = totals only: if any consenting member chose it, the category breakdown is not shown.
+        var totalsOnly = consents.Any(c => c.ConsentStatus == "Accepted" && c.PrivacyTier >= 3);
+        var topCategory = totalsOnly ? null : categories.OrderByDescending(c => c.Total).Select(c => c.Category).FirstOrDefault();
+        var savingsRate = income > 0 ? Math.Round((income - spend) / income * 100m, 1) : 0m;
+        var alertCount = BuildAlerts(spend, income, Array.Empty<Commitment>()).Count;
+
+        return new FamilyFirst.Application.DTOs.Reports.MonthlyFinanceSnapshotDto(income, spend, savingsRate, topCategory, alertCount);
+    }
+
     public async Task<FinanceDashboardDto> GetDashboardAsync(
         Guid currentUserId, Guid familyId, CancellationToken cancellationToken)
     {
