@@ -1,5 +1,10 @@
 namespace FamilyFirst.Application.DTOs.Finance;
 
+// ── Access (FF-155) ───────────────────────────────────────────────────────────
+
+/// <summary>What the caller may see in Finance, so the app can show the private state without denied reads.</summary>
+public sealed record FinanceAccessDto(bool IsFinanceManager, bool IsModuleEnabled);
+
 // ── Dashboard (FF-01) ─────────────────────────────────────────────────────────
 
 public sealed record FinanceDashboardDto(

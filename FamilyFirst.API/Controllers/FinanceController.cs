@@ -21,6 +21,15 @@ public sealed class FinanceController : ControllerBase
 
     // ── Dashboard ──────────────────────────────────────────────────────────────
 
+    // FF-155: any family member; tells the app whether to show Finance data or the private state.
+    [HttpGet("families/{familyId:guid}/finance/access")]
+    public async Task<ActionResult<ApiResponse<FinanceAccessDto>>> GetAccess(
+        Guid familyId, CancellationToken cancellationToken)
+    {
+        var result = await _financeService.GetAccessAsync(GetCurrentUserId(), familyId, cancellationToken);
+        return Ok(ApiResponse<FinanceAccessDto>.Success(result));
+    }
+
     [HttpGet("families/{familyId:guid}/finance/dashboard")]
     public async Task<ActionResult<ApiResponse<FinanceDashboardDto>>> GetDashboard(
         Guid familyId, CancellationToken cancellationToken)

@@ -6,6 +6,10 @@ namespace FamilyFirst.Application.Services.Interfaces;
 
 public interface IFinanceService
 {
+    // ── Access ─────────────────────────────────────────────────────────────────
+    /// <summary>Any active family member: whether they are the family's finance manager and the module is on.</summary>
+    Task<FinanceAccessDto> GetAccessAsync(Guid currentUserId, Guid familyId, CancellationToken cancellationToken);
+
     // ── Dashboard ──────────────────────────────────────────────────────────────
     Task<FinanceDashboardDto> GetDashboardAsync(
         Guid currentUserId, Guid familyId, CancellationToken cancellationToken);
