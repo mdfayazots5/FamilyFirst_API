@@ -11,7 +11,9 @@ public static class StaticMasterData
         nameof(MasterDataCodes.DocumentCategory), nameof(MasterDataCodes.HealthRecordType), nameof(MasterDataCodes.SafeZoneType),
         nameof(MasterDataCodes.FinanceCategory), nameof(MasterDataCodes.PillarTag), nameof(MasterDataCodes.FamilyLinkType),
         nameof(MasterDataCodes.RewardCategory), nameof(MasterDataCodes.CalendarVisibility), nameof(MasterDataCodes.CalendarReminder),
-        nameof(MasterDataCodes.AdminFamilyStatus), nameof(MasterDataCodes.CampaignSchedule)
+        nameof(MasterDataCodes.AdminFamilyStatus), nameof(MasterDataCodes.CampaignSchedule),
+        nameof(MasterDataCodes.BloodGroup), nameof(MasterDataCodes.AllergyCategory), nameof(MasterDataCodes.ChronicCondition),
+        nameof(MasterDataCodes.SafetyAlertType)
     };
 
     public static bool Contains(string code) => Codes.Contains(code);

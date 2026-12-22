@@ -49,5 +49,11 @@ public enum MasterDataCodes
     CalendarVisibility      = 27,
     CalendarReminder        = 28,
     AdminFamilyStatus       = 29,
-    CampaignSchedule        = 30
+    CampaignSchedule        = 30,
+
+    // ── Sprint 3 lookups (PostgreSql/132_LookupTables_S3.sql, Scripts/132 + 133) ──
+    BloodGroup              = 31,
+    AllergyCategory         = 32,
+    ChronicCondition        = 33,
+    SafetyAlertType         = 34
 }

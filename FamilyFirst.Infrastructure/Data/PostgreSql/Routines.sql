@@ -1430,6 +1430,90 @@ BEGIN
                 LIMIT 1
             ) AS result(c1, c2, c3, c4);
         END IF;
+    ELSIF rtrim(p_masterdatacode) COLLATE dbo.case_insensitive = 'BloodGroup' THEN
+        IF p_code IS NULL THEN
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT bg."Id", bg."BloodGroupName" AS "Name", bg."BloodGroupCode" AS "Code", bg."SortOrder"
+                            FROM dbo."tblBloodGroup" bg
+                            WHERE bg."IsDeleted" = false AND bg."IsPublished" = p_ispublished
+                              AND (p_searchword IS NULL OR bg."BloodGroupName" ILIKE ('%' || p_searchword || '%') COLLATE pg_catalog."und-x-icu" ESCAPE '')
+                            ORDER BY bg."SortOrder" NULLS FIRST
+            ) AS result(c1, c2, c3, c4);
+        ELSE
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT bg."Id", bg."BloodGroupName" AS "Name", bg."BloodGroupCode" AS "Code", bg."SortOrder"
+                            FROM dbo."tblBloodGroup" bg
+                            WHERE bg."IsDeleted" = false AND bg."IsPublished" = p_ispublished AND bg."Id" = p_parsedcode
+                LIMIT 1
+            ) AS result(c1, c2, c3, c4);
+        END IF;
+    ELSIF rtrim(p_masterdatacode) COLLATE dbo.case_insensitive = 'AllergyCategory' THEN
+        IF p_code IS NULL THEN
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT ac."Id", ac."AllergyCategoryName" AS "Name", ac."AllergyCategoryCode" AS "Code", ac."SortOrder"
+                            FROM dbo."tblAllergyCategory" ac
+                            WHERE ac."IsDeleted" = false AND ac."IsPublished" = p_ispublished
+                              AND (p_searchword IS NULL OR ac."AllergyCategoryName" ILIKE ('%' || p_searchword || '%') COLLATE pg_catalog."und-x-icu" ESCAPE '')
+                            ORDER BY ac."SortOrder" NULLS FIRST
+            ) AS result(c1, c2, c3, c4);
+        ELSE
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT ac."Id", ac."AllergyCategoryName" AS "Name", ac."AllergyCategoryCode" AS "Code", ac."SortOrder"
+                            FROM dbo."tblAllergyCategory" ac
+                            WHERE ac."IsDeleted" = false AND ac."IsPublished" = p_ispublished AND ac."Id" = p_parsedcode
+                LIMIT 1
+            ) AS result(c1, c2, c3, c4);
+        END IF;
+    ELSIF rtrim(p_masterdatacode) COLLATE dbo.case_insensitive = 'ChronicCondition' THEN
+        IF p_code IS NULL THEN
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT cc."Id", cc."ChronicConditionName" AS "Name", cc."ChronicConditionCode" AS "Code", cc."SortOrder"
+                            FROM dbo."tblChronicCondition" cc
+                            WHERE cc."IsDeleted" = false AND cc."IsPublished" = p_ispublished
+                              AND (p_searchword IS NULL OR cc."ChronicConditionName" ILIKE ('%' || p_searchword || '%') COLLATE pg_catalog."und-x-icu" ESCAPE '')
+                            ORDER BY cc."SortOrder" NULLS FIRST
+            ) AS result(c1, c2, c3, c4);
+        ELSE
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT cc."Id", cc."ChronicConditionName" AS "Name", cc."ChronicConditionCode" AS "Code", cc."SortOrder"
+                            FROM dbo."tblChronicCondition" cc
+                            WHERE cc."IsDeleted" = false AND cc."IsPublished" = p_ispublished AND cc."Id" = p_parsedcode
+                LIMIT 1
+            ) AS result(c1, c2, c3, c4);
+        END IF;
+    ELSIF rtrim(p_masterdatacode) COLLATE dbo.case_insensitive = 'SafetyAlertType' THEN
+        IF p_code IS NULL THEN
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT sat."Id", sat."SafetyAlertTypeName" AS "Name", sat."SafetyAlertTypeCode" AS "Code", sat."SortOrder"
+                            FROM dbo."tblSafetyAlertType" sat
+                            WHERE sat."IsDeleted" = false AND sat."IsPublished" = p_ispublished
+                              AND (p_searchword IS NULL OR sat."SafetyAlertTypeName" ILIKE ('%' || p_searchword || '%') COLLATE pg_catalog."und-x-icu" ESCAPE '')
+                            ORDER BY sat."SortOrder" NULLS FIRST
+            ) AS result(c1, c2, c3, c4);
+        ELSE
+            RETURN QUERY
+            SELECT result.c1::uuid, result.c2::text, result.c3::text, result.c4::integer
+            FROM (
+                SELECT sat."Id", sat."SafetyAlertTypeName" AS "Name", sat."SafetyAlertTypeCode" AS "Code", sat."SortOrder"
+                            FROM dbo."tblSafetyAlertType" sat
+                            WHERE sat."IsDeleted" = false AND sat."IsPublished" = p_ispublished AND sat."Id" = p_parsedcode
+                LIMIT 1
+            ) AS result(c1, c2, c3, c4);
+        END IF;
     END IF;
 END;
 $routine$;
