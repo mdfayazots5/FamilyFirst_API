@@ -32,6 +32,52 @@ public sealed class AuthSecurityTests
         setup.Users.Verify(r => r.RegisterFailedLoginAsync(It.IsAny<long>(), It.IsAny<int>(), It.IsAny<DateTime>(), default), Times.Never);
     }
 
+    // FF-173: a child or elder signs in on the login page with their mobile number and PIN.
+    [Theory]
+    [InlineData("9000000099")]
+    [InlineData("+919000000099")]
+    public async Task Child_signs_in_with_mobile_number_and_pin(string phone)
+    {
+        var setup = new Setup(UserRole.Child);
+
+        var response = await setup.Auth().VerifyPinAsync(new VerifyPinRequest { PhoneNumber = phone, Pin = Pin }, default);
+
+        response.AccessToken.Should().Be("access-token");
+        setup.Users.Verify(r => r.UpdateAsync(It.Is<User>(u => u.FailedLoginAttemptCount == 0), default), Times.Once);
+    }
+
+    [Fact]
+    public async Task Wrong_pin_by_mobile_number_counts_as_a_failure_with_the_generic_message()
+    {
+        var setup = new Setup(UserRole.Child);
+
+        Func<Task> act = () => setup.Auth().VerifyPinAsync(new VerifyPinRequest { PhoneNumber = "9000000099", Pin = "1357" }, default);
+
+        (await act.Should().ThrowAsync<UnauthorizedAccessException>()).WithMessage(FamilyFirstErrorCode.Invalid_User.ToString());
+        setup.Users.Verify(r => r.RegisterFailedLoginAsync(It.IsAny<long>(), It.IsAny<int>(), It.IsAny<DateTime>(), default), Times.Once);
+    }
+
+    [Fact]
+    public async Task An_adult_number_and_an_unknown_number_get_the_same_message_as_a_wrong_pin()
+    {
+        var adult = new Setup(UserRole.Parent);
+        Func<Task> adultAttempt = () => adult.Auth().VerifyPinAsync(new VerifyPinRequest { PhoneNumber = "9000000099", Pin = Pin }, default);
+        (await adultAttempt.Should().ThrowAsync<UnauthorizedAccessException>()).WithMessage(FamilyFirstErrorCode.Invalid_User.ToString());
+
+        var unknown = new Setup(UserRole.Child);
+        Func<Task> unknownAttempt = () => unknown.Auth().VerifyPinAsync(new VerifyPinRequest { PhoneNumber = "9111111111", Pin = Pin }, default);
+        (await unknownAttempt.Should().ThrowAsync<UnauthorizedAccessException>()).WithMessage(FamilyFirstErrorCode.Invalid_User.ToString());
+        unknown.Users.Verify(r => r.RegisterFailedLoginAsync(It.IsAny<long>(), It.IsAny<int>(), It.IsAny<DateTime>(), default), Times.Never);
+    }
+
+    [Fact]
+    public async Task A_request_with_neither_user_id_nor_number_is_refused()
+    {
+        var setup = new Setup(UserRole.Child);
+        Func<Task> act = () => setup.Auth().VerifyPinAsync(new VerifyPinRequest { Pin = Pin }, default);
+        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+    }
+
     [Fact]
     public async Task Elder_pin_is_allowed()
     {

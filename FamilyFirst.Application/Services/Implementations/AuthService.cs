@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
 using FamilyFirst.Application.Common.Exceptions;
+using FamilyFirst.Application.Common.Models;
 using FamilyFirst.Application.DTOs.Auth;
 using FamilyFirst.Application.Services.Interfaces;
 using FamilyFirst.Domain.Entities;
@@ -212,8 +213,19 @@ public sealed class AuthService : IAuthService
     {
         var invalidPinMsg = await _errorCodeService.GetMessageAsync(FamilyFirstErrorCode.Invalid_User, cancellationToken: cancellationToken);
 
-        var user = await _userRepository.GetByIdAsync(request.UserId, cancellationToken)
-            ?? throw new UnauthorizedAccessException(invalidPinMsg);
+        // FF-173: found by mobile number (login page) or, for the older app, by user id. An unknown number, an adult's
+        // number, a wrong PIN and an inactive user all give the same message (no user enumeration).
+        User? foundUser = null;
+        if (request.UserId is { } requestedId && requestedId != Guid.Empty)
+        {
+            foundUser = await _userRepository.GetByIdAsync(requestedId, cancellationToken);
+        }
+        else if (IndianPhoneNumber.IsValid(request.PhoneNumber))
+        {
+            foundUser = await _userRepository.GetByPhoneNumberAsync(NormalizePhoneNumber(request.PhoneNumber!, request.CountryCode), cancellationToken);
+        }
+
+        var user = foundUser ?? throw new UnauthorizedAccessException(invalidPinMsg);
 
         await EnsureNotLockedOutAsync(user, cancellationToken);
 
@@ -238,7 +250,8 @@ public sealed class AuthService : IAuthService
             nameof(VerifyPinAsync),
             new
             {
-                request.UserId,
+                UserId = user.Id,
+                PhoneNumber = MaskPhoneNumber(user.PhoneNumber),
                 HasPin = !string.IsNullOrWhiteSpace(request.Pin)
             },
             CreateAuthResponseLog(pinResponse));

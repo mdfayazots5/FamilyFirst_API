@@ -1,3 +1,4 @@
+using FamilyFirst.Application.Common.Models;
 using FamilyFirst.Application.Services.Interfaces;
 using FamilyFirst.Application.DTOs.Auth;
 using FluentValidation;
@@ -19,8 +20,16 @@ public sealed class VerifyPinRequestValidator : AbstractValidator<VerifyPinReque
 {
     public VerifyPinRequestValidator(IRegexRuleProvider? rules = null)
     {
-        RuleFor(request => request.UserId)
-            .NotEmpty();
+        // FF-173: a child or elder signs in with a mobile number; the older app sends the user id instead.
+        RuleFor(request => request)
+            .Must(request => (request.UserId is { } id && id != Guid.Empty) || IndianPhoneNumber.IsValid(request.PhoneNumber))
+            .WithName("PhoneNumber")
+            .WithMessage(IndianPhoneNumber.ValidationMessage);
+
+        RuleFor(request => request.PhoneNumber)
+            .Must(IndianPhoneNumber.IsValid)
+            .When(request => !string.IsNullOrWhiteSpace(request.PhoneNumber))
+            .WithMessage(IndianPhoneNumber.ValidationMessage);
 
         RuleFor(request => request.Pin)
             .NotEmpty()

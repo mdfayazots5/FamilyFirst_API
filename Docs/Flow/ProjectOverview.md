@@ -11125,6 +11125,21 @@ The API client and its separate refresh client both use JSON and a 20-second tim
 - **`localStorage`** — NOT flutter_secure_storage.
 - Keys: `ff_access_token`, `ff_refresh_token`, `ff_user`.
 
+**Saved data and saved lookups (FF-158, FF-172, UX-13 / UX-13b) — no spinner on a revisit:**
+- `useApiResource` keeps the last answer of every request, in memory, per signed-in user (`src/core/cache/resourceCache.ts`;
+  key = user + family + a hash of the loader source, deps and error message). Coming back to a screen shows that answer
+  at once (`isLoading` false, `isRefreshing` true) while a fresh copy loads and replaces it. `isLoading` therefore means
+  "no data yet". A failed quiet refresh keeps the data; a 403/404 clears it. `{ cache: false }` opts a screen out.
+- The cache is cleared on every successful write (apiClient, same rule as the 30-second GET cache), on sign-in, on sign-out
+  and when the session expires, so a change always shows and one account never sees another's data. Memory only: no family
+  data is written to phone storage by this cache.
+- Master data (`MasterDataRepository.getMasters`): memory for 10 minutes; global lookups are also saved on the phone in
+  IndexedDB (`familyfirst-masters`, `src/core/cache/MasterDataStore.ts`) per user for 24 hours. A saved copy is returned at
+  once, even right after the app opens, and refreshed in the background when older than 10 minutes; a failed refresh keeps
+  the saved copy. Only an allow-list of global codes is saved; **ChildProfile** and **CustomAttendanceStatus** (family
+  names / settings) stay in memory. `clearMasterCache()` wipes memory and the saved lists. `warmUpMasters()` (App.tsx, after
+  sign-in and at app start) fetches the common lookups in the background.
+
 **Cache (`src/core/cache/CacheService.ts`):**
 - `localStorage`-based with TTL and timestamp.
 - Default TTL: 60 minutes.
