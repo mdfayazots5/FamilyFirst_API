@@ -71,6 +71,7 @@ public static class DependencyInjection
         services.AddScoped<IMedicalService, MedicalService>();
         services.AddScoped<IMedicalRepository, MedicalRepository>();
         services.AddHostedService<VaccinationReminderWorker>();
+        services.AddHostedService<FinanceConsentReminderWorker>(); // FF-062
         services.AddScoped<ISafetyService, SafetyService>();
         services.AddScoped<ISafetyRepository, SafetyRepository>();
         services.AddHostedService<SafetyWorker>();

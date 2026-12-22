@@ -91,6 +91,9 @@ public interface IFinanceRepository
     Task<FinanceConsent?> GetConsentByMemberAsync(Guid familyMemberId, CancellationToken cancellationToken);
     Task<FinanceConsent?> GetConsentByTokenAsync(string token, CancellationToken cancellationToken);
     Task<IReadOnlyCollection<FinanceConsent>> ListConsentsByFamilyAsync(Guid familyId, CancellationToken cancellationToken);
+
+    /// <summary>FF-062: consents still awaiting an answer (Invited) in active families, with member and family loaded.</summary>
+    Task<IReadOnlyCollection<FinanceConsent>> ListPendingConsentsAsync(CancellationToken cancellationToken);
     Task<FinanceConsent> AddConsentAsync(FinanceConsent consent, CancellationToken cancellationToken);
     Task UpdateConsentAsync(FinanceConsent consent, CancellationToken cancellationToken);
 
