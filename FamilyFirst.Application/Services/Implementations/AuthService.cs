@@ -13,13 +13,15 @@ public sealed class AuthService : IAuthService
 {
     private const int RefreshTokenExpiryDays = 30;
 
+    /// <summary>FF-174: a user may change their own PIN at most once in this period (an admin reset does not count).</summary>
+    public static readonly TimeSpan PinChangeInterval = TimeSpan.FromHours(24);
+
     private readonly IUserRepository _userRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IFamilyMemberRepository _familyMemberRepository;
     private readonly IChildProfileRepository _childProfileRepository;
     private readonly ITeacherProfileRepository _teacherProfileRepository;
     private readonly ITeacherChildAssignmentRepository _teacherChildAssignmentRepository;
-    private readonly IOtpService _otpService;
     private readonly IJwtTokenService _jwtTokenService;
     private readonly IApiLogService _apiLogService;
     private readonly IErrorCodeService _errorCodeService;
@@ -31,7 +33,6 @@ public sealed class AuthService : IAuthService
         IChildProfileRepository childProfileRepository,
         ITeacherProfileRepository teacherProfileRepository,
         ITeacherChildAssignmentRepository teacherChildAssignmentRepository,
-        IOtpService otpService,
         IJwtTokenService jwtTokenService,
         IApiLogService apiLogService,
         IErrorCodeService errorCodeService)
@@ -42,82 +43,9 @@ public sealed class AuthService : IAuthService
         _childProfileRepository = childProfileRepository;
         _teacherProfileRepository = teacherProfileRepository;
         _teacherChildAssignmentRepository = teacherChildAssignmentRepository;
-        _otpService = otpService;
         _jwtTokenService = jwtTokenService;
         _apiLogService = apiLogService;
         _errorCodeService = errorCodeService;
-    }
-
-    public async Task<SendOtpResponse> SendOtpAsync(SendOtpRequest request, CancellationToken cancellationToken)
-    {
-        var phoneNumber = NormalizePhoneNumber(request.PhoneNumber, request.CountryCode);
-        var otpToken = await _otpService.SendOtpAsync(phoneNumber, request.CountryCode, cancellationToken);
-        var response = new SendOtpResponse(otpToken);
-
-        LogApiCall(
-            nameof(SendOtpAsync),
-            new
-            {
-                request.CountryCode,
-                PhoneNumber = MaskPhoneNumber(phoneNumber)
-            },
-            new { HasOtpToken = !string.IsNullOrWhiteSpace(response.OtpToken) });
-
-        return response;
-    }
-
-    public async Task<AuthResponse> VerifyOtpAsync(VerifyOtpRequest request, CancellationToken cancellationToken)
-    {
-        var phoneNumber = NormalizePhoneNumber(request.PhoneNumber, "+91");
-        var isValidOtp = await _otpService.VerifyOtpAsync(phoneNumber, request.OtpToken, request.OtpCode, cancellationToken);
-
-        if (!isValidOtp)
-        {
-            var msg = await _errorCodeService.GetMessageAsync(FamilyFirstErrorCode.Invalid_OTP, cancellationToken: cancellationToken);
-            throw new UnauthorizedAccessException(msg);
-        }
-
-        var user = await _userRepository.GetByPhoneNumberAsync(phoneNumber, cancellationToken);
-
-        if (user is null)
-        {
-            user = new User
-            {
-                PhoneNumber = phoneNumber,
-                CountryCode = ExtractCountryCode(phoneNumber),
-                FullName = "FamilyFirst User",
-                IsPhoneVerified = true,
-                IsActive = true,
-                PreferredLanguage = "en",
-                LastLoginAt = DateTime.UtcNow
-            };
-
-            await _userRepository.AddAsync(user, cancellationToken);
-        }
-        else
-        {
-            if (!user.IsActive)
-            {
-                var inactiveMsg = await _errorCodeService.GetMessageAsync(FamilyFirstErrorCode.Invalid_User, cancellationToken: cancellationToken);
-                throw new UnauthorizedAccessException(inactiveMsg);
-            }
-
-            user.IsPhoneVerified = true;
-            user.LastLoginAt = DateTime.UtcNow;
-            await _userRepository.UpdateAsync(user, cancellationToken);
-        }
-
-        var authResponse = await CreateAuthResponseAsync(user, UserRole.Parent.ToString(), cancellationToken);
-        LogApiCall(
-            nameof(VerifyOtpAsync),
-            new
-            {
-                PhoneNumber = MaskPhoneNumber(phoneNumber),
-                HasOtpToken = !string.IsNullOrWhiteSpace(request.OtpToken)
-            },
-            CreateAuthResponseLog(authResponse));
-
-        return authResponse;
     }
 
     public async Task<AuthResponse> RefreshTokenAsync(RefreshTokenRequest request, CancellationToken cancellationToken)
@@ -193,7 +121,21 @@ public sealed class AuthService : IAuthService
             });
         }
 
+        // FF-174: one own PIN change per 24 hours (rolling, counted from the last own change).
+        if (user.PinChangedAt is { } lastChange && lastChange + PinChangeInterval > DateTime.UtcNow)
+        {
+            var allowedAt = lastChange + PinChangeInterval;
+            throw new ValidationException(new Dictionary<string, string[]>
+            {
+                [nameof(SetPinRequest.Pin)] = new[]
+                {
+                    $"You can change your PIN once in 24 hours. You can change it again after {FormatIndiaTime(allowedAt)}."
+                }
+            });
+        }
+
         user.PinHash = HashPin(request.Pin);
+        user.PinChangedAt = DateTime.UtcNow;
         await _userRepository.UpdateAsync(user, cancellationToken);
 
         LogApiCall(
@@ -207,56 +149,6 @@ public sealed class AuthService : IAuthService
             createdByUserId: user.InternalId);
 
         return true;
-    }
-
-    public async Task<AuthResponse> VerifyPinAsync(VerifyPinRequest request, CancellationToken cancellationToken)
-    {
-        var invalidPinMsg = await _errorCodeService.GetMessageAsync(FamilyFirstErrorCode.Invalid_User, cancellationToken: cancellationToken);
-
-        // FF-173: found by mobile number (login page) or, for the older app, by user id. An unknown number, an adult's
-        // number, a wrong PIN and an inactive user all give the same message (no user enumeration).
-        User? foundUser = null;
-        if (request.UserId is { } requestedId && requestedId != Guid.Empty)
-        {
-            foundUser = await _userRepository.GetByIdAsync(requestedId, cancellationToken);
-        }
-        else if (IndianPhoneNumber.IsValid(request.PhoneNumber))
-        {
-            foundUser = await _userRepository.GetByPhoneNumberAsync(NormalizePhoneNumber(request.PhoneNumber!, request.CountryCode), cancellationToken);
-        }
-
-        var user = foundUser ?? throw new UnauthorizedAccessException(invalidPinMsg);
-
-        await EnsureNotLockedOutAsync(user, cancellationToken);
-
-        // Business rules 11/12: PIN sign-in is for Child and Elder members only (no OTP bypass for adults).
-        var membership = await _familyMemberRepository.GetPrimaryActiveMembershipForUserAsync(user.Id, cancellationToken);
-        if (!user.IsActive || membership is null || membership.Role is not (UserRole.Child or UserRole.Elder))
-        {
-            throw new UnauthorizedAccessException(invalidPinMsg);
-        }
-
-        if (string.IsNullOrWhiteSpace(user.PinHash) || !VerifyPin(request.Pin, user.PinHash))
-        {
-            await RegisterFailedLoginAsync(user, cancellationToken);
-            throw new UnauthorizedAccessException(invalidPinMsg);
-        }
-
-        MarkSuccessfulLogin(user);
-        await _userRepository.UpdateAsync(user, cancellationToken);
-
-        var pinResponse = await CreateAuthResponseAsync(user, UserRole.Child.ToString(), cancellationToken);
-        LogApiCall(
-            nameof(VerifyPinAsync),
-            new
-            {
-                UserId = user.Id,
-                PhoneNumber = MaskPhoneNumber(user.PhoneNumber),
-                HasPin = !string.IsNullOrWhiteSpace(request.Pin)
-            },
-            CreateAuthResponseLog(pinResponse));
-
-        return pinResponse;
     }
 
     public async Task<CurrentUserDto> GetCurrentUserAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
@@ -318,7 +210,7 @@ public sealed class AuthService : IAuthService
         };
     }
 
-    // Credential lockout (R2): 5 consecutive failed PIN/password attempts lock the account for 15 minutes.
+    // Credential lockout (R2): 5 consecutive failed PIN attempts lock the account for 15 minutes.
     public const int MaxFailedLoginAttempts = 5;
     public static readonly TimeSpan LoginLockoutDuration = TimeSpan.FromMinutes(15);
 
@@ -426,6 +318,14 @@ public sealed class AuthService : IAuthService
             role);
     }
 
+    private static readonly Lazy<string> DummyPinHash = new(() => Common.Security.PinHasher.Hash("000000"));
+
+    private static string FormatIndiaTime(DateTime utc)
+    {
+        var india = utc.AddHours(5).AddMinutes(30);
+        return india.ToString("h:mm tt 'on' d MMM", System.Globalization.CultureInfo.InvariantCulture) + " (IST)";
+    }
+
     private static string HashPin(string pin) => Common.Security.PinHasher.Hash(pin);
 
     private static bool VerifyPin(string pin, string pinHash) => Common.Security.PinHasher.Verify(pin, pinHash);
@@ -435,11 +335,6 @@ public sealed class AuthService : IAuthService
     private static string NormalizePhoneNumber(string phoneNumber, string countryCode)
     {
         return Common.Models.IndianPhoneNumber.Normalize(phoneNumber);
-    }
-
-    private static string ExtractCountryCode(string phoneNumber)
-    {
-        return Common.Models.IndianPhoneNumber.CountryCode;
     }
 
     private static string MaskPhoneNumber(string phoneNumber)
@@ -459,17 +354,22 @@ public sealed class AuthService : IAuthService
         return Guid.TryParse(claimValue, out var value) ? value : null;
     }
 
-    public async Task<AuthResponse> LoginWithPasswordAsync(LoginWithPasswordRequest request, CancellationToken cancellationToken)
+    public async Task<AuthResponse> LoginWithPinAsync(LoginWithPinRequest request, CancellationToken cancellationToken)
     {
         var phoneNumber = NormalizePhoneNumber(request.PhoneNumber, request.CountryCode);
         var invalidMsg = await _errorCodeService.GetMessageAsync(FamilyFirstErrorCode.Invalid_User, cancellationToken: cancellationToken);
 
-        var user = await _userRepository.GetByPhoneNumberAsync(phoneNumber, cancellationToken)
-            ?? throw new UnauthorizedAccessException(invalidMsg);
+        var user = await _userRepository.GetByPhoneNumberAsync(phoneNumber, cancellationToken);
+        if (user is null)
+        {
+            // Same work as a real check so an unknown number cannot be told apart by response time.
+            VerifyPin(request.Pin, DummyPinHash.Value);
+            throw new UnauthorizedAccessException(invalidMsg);
+        }
 
         await EnsureNotLockedOutAsync(user, cancellationToken);
 
-        if (string.IsNullOrWhiteSpace(user.PasswordHash) || !VerifyPin(request.Password, user.PasswordHash))
+        if (string.IsNullOrWhiteSpace(user.PinHash) || !VerifyPin(request.Pin, user.PinHash))
         {
             await RegisterFailedLoginAsync(user, cancellationToken);
             throw new UnauthorizedAccessException(invalidMsg);
@@ -489,7 +389,7 @@ public sealed class AuthService : IAuthService
         var authResponse = await CreateAuthResponseAsync(user, role, cancellationToken);
 
         LogApiCall(
-            nameof(LoginWithPasswordAsync),
+            nameof(LoginWithPinAsync),
             new { PhoneNumber = MaskPhoneNumber(phoneNumber), Role = role },
             CreateAuthResponseLog(authResponse));
 

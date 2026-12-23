@@ -49,7 +49,7 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddScoped<ValidationFilter>();
 builder.Services.AddScoped<FamilyModuleVisibilityFilter>();
-builder.Services.AddValidatorsFromAssemblyContaining<SendOtpRequestValidator>();
+builder.Services.AddValidatorsFromAssemblyContaining<LoginWithPinRequestValidator>();
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<ValidationFilter>();
@@ -63,7 +63,6 @@ builder.Services.AddHostedService<NotificationDeliveryWorker>();
 builder.Services.AddHostedService<MorningDigestWorker>();
 builder.Services.AddHostedService<EveningDigestWorker>();
 builder.Services.AddHostedService<WeeklyDigestWorker>();
-builder.Services.AddHostedService<OtpCleanupWorker>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -108,13 +107,6 @@ if (!IntegrationSettings.IsConfigured(app.Configuration["Fcm:ProjectId"])
     app.Logger.LogWarning("FCM requires Fcm:ProjectId and a service account to deliver push notifications.");
 }
 
-if (!app.Environment.IsDevelopment()
-    && (!IntegrationSettings.IsConfigured(app.Configuration["Otp:ApiKey"])
-        || !IntegrationSettings.IsConfigured(app.Configuration["Otp:TemplateId"])))
-{
-    app.Logger.LogWarning("OTP delivery requires Otp:ApiKey and Otp:TemplateId outside Development.");
-}
-
 if (!IntegrationSettings.IsConfigured(app.Configuration["Aws:BucketName"])
     || !IntegrationSettings.IsConfigured(app.Configuration["Aws:Region"]))
 {
@@ -123,7 +115,6 @@ if (!IntegrationSettings.IsConfigured(app.Configuration["Aws:BucketName"])
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
-app.UseMiddleware<RateLimitingMiddleware>();
 app.UseHttpsRedirection();
 app.UseCors();
 app.UseRateLimiter();

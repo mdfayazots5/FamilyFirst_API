@@ -9,7 +9,7 @@ namespace FamilyFirst.API.Configuration;
 
 /// <summary>
 /// Per-IP throttling for anonymous credential endpoints (R2). Complements the per-account lockout in
-/// AuthService and the per-phone OTP quota (3/hr). Limit: RateLimiting:AuthPermitPerMinute (default 10).
+/// AuthService (5 failed PINs = 15-minute lockout). Limit: RateLimiting:AuthPermitPerMinute (default 10).
 /// The partition key is the connection IP; behind a reverse proxy, configure ForwardedHeaders first [VERIFY deployment].
 /// </summary>
 public static class AuthRateLimiting

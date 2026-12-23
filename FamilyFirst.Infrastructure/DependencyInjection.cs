@@ -79,9 +79,7 @@ public static class DependencyInjection
         services.AddScoped<IFinanceService, FinanceService>();
         services.AddScoped<IFinanceRepository, FinanceRepository>();
         services.AddScoped<IJwtTokenService, JwtTokenService>();
-        // R5: bounded timeouts (default was 100 s). OTP is never retried (a retry could send a second SMS code);
-        // FCM retries once on transient failures inside FcmPushNotificationService.
-        services.AddHttpClient<IOtpService, OtpService>(client => client.Timeout = TimeSpan.FromSeconds(15));
+        // R5: bounded timeouts (default was 100 s). FCM retries once on transient failures inside FcmPushNotificationService.
         services.AddSingleton<FcmCredentialCache>();
         services.AddHttpClient<IPushNotificationService, FcmPushNotificationService>(client => client.Timeout = TimeSpan.FromSeconds(15));
 
@@ -97,9 +95,6 @@ public static class DependencyInjection
         services.AddScoped<IErrorCodeService, ErrorCodeService>();
         services.AddScoped<IPermissionService, PermissionService>();
 
-        services.AddScoped<IOtpStore, SqlOtpStore>();
-        // MSG91's legacy request URI carries credentials, recipient and OTP.
-        services.AddHttpClient(nameof(IOtpService)).RemoveAllLoggers();
         services.AddScoped<IReportExportRepository, ReportExportRepository>();
         services.AddScoped<IReportExportStorage, S3ReportExportStorage>();
 

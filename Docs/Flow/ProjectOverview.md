@@ -13,7 +13,7 @@ Version: 2.0 | Status: Active | Last Updated: 2026-05-30
 | Mobile App | React 19 + TypeScript 5.8 + Vite 6.2 — PWA-compatible web app (`Mobile/`) |
 | Web Admin Surface | Current implementation: React/TypeScript admin screens inside `Mobile/` (`/admin`, `/parent/admin`) · Planned separate Angular admin panel: Angular 17+ · Standalone Components |
 | Database | SQL Server 2022 · Manual .sql scripts — no EF migrations |
-| Authentication | JWT Bearer + Refresh Tokens · Phone OTP via MSG91 |
+| Authentication | JWT Bearer + Refresh Tokens · Mobile number + 6-digit PIN (no OTP, FF-174) |
 | Push Notifications | Firebase Cloud Messaging (FCM) — HTTP v1 credentials flow |
 | Storage | AWS S3 — task photo verifications · Region: ap-south-1 |
 
@@ -62,7 +62,7 @@ API/
       BackgroundServices/        ← ReminderDeliveryWorker, BirthdayEventGeneratorWorker,
                                     NotificationDeliveryWorker, WeeklyDigestWorker,
                                     MorningDigestWorker, EveningDigestWorker
-    Services/                    ← JwtTokenService, OtpService,
+    Services/                    ← JwtTokenService,
                                     FcmPushNotificationService, S3StorageService
   FamilyFirst.API/
     Controllers/
@@ -183,7 +183,7 @@ C# type: `PaginatedList<T>`
 | 404 Not Found | Resource not found or soft-deleted |
 | 409 Conflict | Duplicate submit, already-submitted session, duplicate pending redemption |
 | 422 Unprocessable Entity | Business rule violation — insufficient coins, plan child limit, template category cap |
-| 429 Too Many Requests | Rate limit triggered — OTP endpoint only |
+| 429 Too Many Requests | Sign-in rate limit, or account locked for 15 minutes after 5 wrong PINs (`Account_Locked`) |
 | 500 Internal Server Error | Unhandled exception — generic message, no stack trace exposed |
 | 503 Service Unavailable | `MaintenanceMode` feature flag enabled — non-admin traffic blocked |
 
@@ -327,15 +327,8 @@ with confirmed folder structure, module map, and guard configuration.
 - Token rotation: new refresh token issued on every refresh call; old token revoked
 - Revocation: explicit `POST /api/auth/revoke-token` endpoint
 
-**OTP via MSG91 (Phase 02 — confirmed implemented):**
-- Provider: MSG91 — HTTP API delivery
-- OTP TTL: 5 minutes from generation
-- Rate limit: SQL atomically reserves at most three requests per normalized phone in a rolling hour. Middleware writes the existing HTTP 429 response.
-- With unset or placeholder MSG91 settings, Development logs the OTP with a masked phone number. Other environments return HTTP 503 with `OTP_Provider_Not_Configured`.
-  - R5: the MSG91 auth key is sent in the **`authkey` request header**, never in the query string
-    [VERIFY against MSG91 v5 OTP docs at go-live]. HTTP client timeout is **15 s**. OTP sends are **never
-    retried**, because a retry could deliver a second code.
-  - MSG91 must return HTTP success with `type: success` before the API returns an OTP challenge reference. Rejections, malformed responses, and transport failures produce HTTP 503 with `Technical_Error`. Logs contain a masked phone and a status or failure category. A failed delivery still consumes its existing rate-limit reservation.
+**Sign-in (FF-174, 2026-12-23):** one credential for every role: a **6-digit PIN** with the mobile number. There is no OTP, no SMS
+provider (MSG91 removed; FF-058 no longer needed) and no password. See §2.2 and §2.4.
 
 **FCM — Push Notifications (Phase 02 initial → Phase 16 updated):**
 - Provider: Firebase Cloud Messaging
@@ -372,15 +365,14 @@ with confirmed folder structure, module map, and guard configuration.
 |---|---|
 | `ConnectionStrings.SqlServer` | SQL Server connection string — key is `SqlServer` (not `DefaultConnection`). Development value: `Data Source=(localdb)\MSSQLLocalDB;Initial Catalog=FamilyFirstDB;Integrated Security=True;MultipleActiveResultSets=False;TrustServerCertificate=True;`. All C# services resolve via `configuration.GetConnectionString("SqlServer")`. |
 | `Jwt` | Signing key, issuer, audience, access token expiry, refresh token expiry |
-| `Otp` | `Provider`, `ApiKey`, `TemplateId` |
 | `Fcm` | `ProjectId`, `ServiceAccountFilePath`. `ServiceAccountJson` may be supplied through external configuration. |
 | `Aws` | `BucketName`, `Region`. AWS credentials come from external configuration. |
 | `App` | `BaseUrl`, `SupportEmail`, `MaxPhotoSizeMb`, `FreeTrialDays` |
 | `Cors` | `AllowedOrigins` |
 
-The Development and Production settings files contain placeholders for `Jwt:Secret`, `Otp:ApiKey`, `Otp:TemplateId`, `Fcm:ProjectId`, and `Fcm:ServiceAccountFilePath`. Supply values via external configuration. Outside Development, JWT options validation fails startup when the signing secret is missing, a placeholder, or shorter than 32 characters. Missing FCM project or service-account settings trigger a startup warning. Missing OTP provider settings trigger a warning outside Development. Access tokens and outstanding OTP challenges require the same signing secret on each API instance.
+The Development and Production settings files contain placeholders for `Jwt:Secret`, `Fcm:ProjectId`, and `Fcm:ServiceAccountFilePath`. Supply values via external configuration. Outside Development, JWT options validation fails startup when the signing secret is missing, a placeholder, or shorter than 32 characters. Missing FCM project or service-account settings trigger a startup warning. Access tokens require the same signing secret on each API instance.
 
-**P12 deployment configuration.** Set `Otp__ApiKey`, `Otp__TemplateId`, `Fcm__ProjectId`,
+**P12 deployment configuration.** Set `Fcm__ProjectId`,
 `Fcm__ServiceAccountFilePath` or `Fcm__ServiceAccountJson`, and `Aws__BucketName` and
 `Aws__Region=ap-south-1` through deployment configuration. The API also supports .NET
 user-secrets in Development. Supply AWS credentials to the SDK through its external credential chain.
@@ -393,15 +385,16 @@ Startup logs missing integration settings without displaying their values. Live 
 ### 2.1 Module Purpose
 
 Handles all authentication entry points for the FamilyFirst platform. Covers:
-- Phone-number OTP login for Parent, Teacher, FamilyAdmin, and SuperAdmin roles
-- PIN-based login for Child and Elder roles (no OTP required)
+- One sign-in for every role (SuperAdmin, FamilyAdmin, Parent, Teacher, Child, Elder): mobile number + 6-digit PIN (FF-174). No OTP, no password, no self sign-up
+- The FamilyAdmin adds members and gives each their first PIN; the SuperAdmin adds a family with its FamilyAdmin and first PIN
+- Own PIN change (current PIN required, once per 24 hours)
 - JWT access token issuance (60-min expiry)
 - Refresh token lifecycle (30-day expiry, rotation on every use)
 - Session revocation
 - Current-user identity endpoint
 
-Implemented in Phase 02 (Backend). Controller: `AuthController` at `/api/auth/`.
-The OTP store enforces the rolling request limit in SQL. Middleware writes the 429 response, and the authentication service rotates refresh tokens.
+Implemented in Phase 02 (Backend); reworked by FF-174 to PIN-only. Controller: `AuthController` at `/api/auth/`.
+The authentication service locks an account after 5 wrong PINs (15 minutes) and rotates refresh tokens.
 
 ---
 
@@ -414,119 +407,36 @@ The OTP store enforces the rolling request limit in SQL. Middleware writes the 4
 | Field | Value |
 |---|---|
 | Auth required | NO |
-| Rate limit | None |
+| Rate limit | `CredentialPolicy` per IP (default 10/min) + account lockout |
 
-**Request DTO — `LoginWithPasswordRequest`:**
+**The one sign-in for every role (FF-174):** replaces the OTP, password and child PIN sign-ins.
+
+**Request DTO — `LoginWithPinRequest`:**
 
 | Field | Type | Required | Constraint |
 |---|---|---|---|
-| `PhoneNumber` | `string` | YES | 10 digits (without country code) or E.164. Normalized to E.164 by `NormalizePhoneNumber()` before lookup. |
-| `CountryCode` | `string` | YES | e.g. `+91`. Used to build E.164 if `PhoneNumber` does not start with `+`. |
-| `Password` | `string` | YES | Plaintext. Verified against `Users.PasswordHash` via PBKDF2/SHA256. |
+| `PhoneNumber` | `string` | YES | Indian mobile: 10 digits (`9876543210`) or `+919876543210`. Normalized to `+91XXXXXXXXXX`. |
+| `CountryCode` | `string` | NO | Must be `+91` or empty (India only). |
+| `Pin` | `string` | YES | Exactly 6 digits (rule `VerifyPin`/`Pin` in `tblRegularExpression`, fallback `\A\d{6}\z`). Only the shape is checked at sign-in; trivial PINs are refused when a PIN is set. |
 
-**Response DTO — `ApiResponse<AuthResponse>`:** Same shape as `POST /auth/verify-otp`.
+**Response DTO — `ApiResponse<AuthResponse>`:** `AccessToken`, `RefreshToken`, `User`, `Role`.
 
 **Business rules:**
-- User looked up by normalized E.164 phone number. Not found → `401 Unauthorized` (vague message — no enumeration).
-- `Users.PasswordHash IS NULL` or PBKDF2 mismatch → `401 Unauthorized` (same message).
-- `Users.IsActive = 0` → `401 Unauthorized`.
-- On success: `Users.LastLoginAt` updated. Role resolved from the active `FamilyMembers` row (same as OTP flow). Falls back to `"Parent"` if no membership exists.
-- JWT and refresh token issued — identical shape to the OTP verify response.
+- User looked up by normalized phone. An unknown number, a wrong PIN, no PIN set, or an inactive user all return the **same** 401
+  `Invalid_User` message (no user enumeration). For an unknown number the API still runs one PBKDF2 check so timing does not reveal it.
+- Lockout (R2): 5 consecutive wrong PINs set `LockoutUntil = now + 15 min`; while locked every attempt, including the correct PIN, returns 429 `Account_Locked`.
+- On success: failure counter reset, `LastLoginAt` updated, role resolved from the primary active `FamilyMembers` row (SuperAdmin included); falls back to `Parent` if there is no membership. JWT + refresh token issued.
 
 **Error cases:**
 
 | Condition | Status |
 |---|---|
-| User not found, wrong password, or inactive account | 401 — deliberately vague to prevent enumeration |
+| Invalid number format or PIN not 6 digits | 400 |
+| Unknown number, wrong PIN, no PIN, inactive account | 401 — deliberately vague |
+| Account locked | 429 `Account_Locked` |
 
----
-
-#### POST /api/auth/send-otp
-
-| Field | Value |
-|---|---|
-| Auth required | NO |
-| Rate limit | 3 requests per normalized phone in a rolling hour, enforced atomically in SQL |
-
-**Request DTO — `SendOtpRequest`:**
-
-| Field | Type | Required | Constraint |
-|---|---|---|---|
-| `PhoneNumber` | `string` | YES | Regex: `^\+[1-9]\d{7,14}$`. India (+91): 10 digits after country code. |
-| `CountryCode` | `string` | YES | Default `+91`. Also accepts: `+971`, `+966`, `+1`, `+44`. |
-
-**Response DTO — `ApiResponse<SendOtpResponse>`:**
-
-| Field | Type | Notes |
-|---|---|---|
-| `OtpToken` | `string` | Reference token to include in the verify-otp call. Not the OTP code itself. |
-
-**Business rules:**
-- `PhoneNumber` must pass E.164 format validation (FluentValidation).
-- Rate limit checked before OTP generation. Exceeding limit returns 429.
-- `tblOtpRequest` holds a hashed phone, hashed reference token, and keyed OTP hash for a five-minute challenge.
-- MSG91 dispatches SMS when configured. Placeholder settings permit a masked Development log fallback.
-
-**Error cases:**
-
-| Condition | Status |
-|---|---|
-| Invalid phone format | 400 |
-| Rate limit exceeded (>3/hr/phone) | 429 |
-| Missing OTP provider configuration outside Development | 503 with `OTP_Provider_Not_Configured` |
-
----
-
-#### POST /api/auth/verify-otp
-
-| Field | Value |
-|---|---|
-| Auth required | NO |
-| Rate limit | None |
-
-**Request DTO — `VerifyOtpRequest`:**
-
-| Field | Type | Required | Constraint |
-|---|---|---|---|
-| `PhoneNumber` | `string` | YES | E.164 format |
-| `OtpToken` | `string` | YES | The `OtpToken` value returned by `send-otp` |
-| `OtpCode` | `string` | YES | Exactly 6 numeric digits. SQL enforces expiry at five minutes. |
-
-**Response DTO — `ApiResponse<AuthResponse>`:**
-
-| Field | Type | Notes |
-|---|---|---|
-| `AccessToken` | `string` | JWT — expires in 60 minutes |
-| `RefreshToken` | `string` | Plaintext token — 30-day expiry. Stored as hash in DB. |
-| `UserDto` | `UserDto` | User profile — see below |
-| `Role` | `string` | Role name string (e.g. `"Parent"`) — mirrors the JWT `role` claim |
-
-**`UserDto` confirmed fields (from `FamilyFirst.Application/DTOs/Auth/AuthResponse.cs`):**
-
-| Field | Type | Notes |
-|---|---|---|
-| `UserId` | `Guid` | — |
-| `PhoneNumber` | `string` | — |
-| `CountryCode` | `string` | e.g. `+91` |
-| `FullName` | `string` | — |
-| `Email` | `string?` | Nullable |
-| `ProfilePhotoUrl` | `string?` | S3 URL |
-| `IsPhoneVerified` | `bool` | — |
-| `IsActive` | `bool` | — |
-| `PreferredLanguage` | `string` | e.g. `en`, `hi` |
-| `Role` | `string` | Role name — e.g. `"Parent"`, `"Child"` |
-
-**Business rules:**
-- SQL checks the reference token and normalized phone, then consumes a matching OTP once or increments the wrong-attempt count.
-- Expired, consumed, mismatched, or attempt-limited challenges return HTTP 401.
-- If no `Users` row exists for this phone number, one is created automatically (first login).
-- JWT claims populated: `UserId`, `Role`. `FamilyId`, `FamilyMemberId`, `PlanCode` added only when a `FamilyMembers` row exists (Phase 03 onwards).
-
-**Error cases:**
-
-| Condition | Status |
-|---|---|
-| OTP does not match or expired (>5 min) | 401 — `UnauthorizedAccessException("OTP is invalid or expired.")` → ExceptionHandlingMiddleware |
+> Removed by FF-174: `POST /auth/send-otp`, `POST /auth/verify-otp`, `POST /auth/verify-pin`, the password form of `POST /auth/login`,
+> `OtpService`, the OTP store, its cleanup worker and the OTP rate-limit middleware. Table `tblOtpRequest` is no longer used (left in place).
 
 ---
 
@@ -543,7 +453,7 @@ The OTP store enforces the rolling request limit in SQL. Middleware writes the 4
 |---|---|---|---|
 | `RefreshToken` | `string` | YES | Plaintext refresh token received from prior auth call |
 
-**Response DTO — `ApiResponse<AuthResponse>`:** Same shape as verify-otp response.
+**Response DTO — `ApiResponse<AuthResponse>`:** Same shape as `POST /auth/login`.
 
 **Business rules:**
 - Token looked up by SHA-256 hash in `RefreshTokens` table.
@@ -602,60 +512,49 @@ The OTP store enforces the rolling request limit in SQL. Middleware writes the 4
 
 | Field | Type | Required | Constraint |
 |---|---|---|---|
-| `Pin` | `string` | YES | 4-digit numeric |
+| `Pin` | `string` | YES | Exactly 6 digits |
+| `CurrentPin` | `string?` | YES when a PIN exists | The caller's current PIN (FF-054) |
 
 **Response DTO:** `ApiResponse<bool>` — returns `true` on success.
 
 **Business rules:**
-- `Pin` must be exactly 4 numeric digits (FluentValidation).
-- Cannot be a repeated-digit pattern: `0000`, `1111`, `2222`, … `9999` → 400.
-- Stored as PBKDF2/SHA256 hash in `Users.PinHash`. Format: `v1.{base64(16-byte-salt)}.{base64(32-byte-hash)}`.
-  100,000 iterations. Spec specified bcrypt — Phase 02 implemented PBKDF2. See Drift Entry 011 (resolved).
-- Used by Child and Elder roles. No role restriction at the API layer — any authenticated user can set a PIN.
-- Overwrites existing PIN if one was already set.
+- `Pin` must be exactly 6 numeric digits (FluentValidation, rule `SetPin`/`Pin`), not all the same digit, and not `123456` or `654321`.
+- Stored as PBKDF2/SHA256 hash in `Users.PinHash`. Format: `v1.{base64(16-byte-salt)}.{base64(32-byte-hash)}`, 100,000 iterations.
+- **Any role** may change its own PIN. The current PIN must match (wrong → 400 `CurrentPin`, not 401, so the app does not sign the user out).
+- **Once per 24 hours (FF-174):** a change is refused with 400 (`Pin`: "You can change your PIN once in 24 hours. You can change it again after …(IST).") when `Users.PinChangedAt` is less than 24 hours ago. Success sets `PinChangedAt = now`. A PIN set by an admin (below) does not count: it leaves `PinChangedAt = NULL`.
 
 **Error cases:**
 
 | Condition | Status |
 |---|---|
-| Invalid PIN format (not 4-digit numeric) | 400 |
+| Invalid PIN format (not 6 digits, repeated digit, 123456 / 654321), wrong current PIN, or changed within 24 hours | 400 |
 | Missing / invalid JWT | 401 |
 
 ---
 
 
-**2026-12-23 (FF-054):** optional `currentPin` field. When the account already has a PIN, `currentPin` is required and must match, otherwise 400 Validation (`CurrentPin`: "Your current PIN is not correct."); 400 rather than 401 so the app does not treat it as an expired session. Mobile: Child Settings → Change PIN (`AuthRepository.setPin`).
+**2026-12-23 (FF-054):** optional `currentPin` field. When the account already has a PIN, `currentPin` is required and must match, otherwise 400 Validation (`CurrentPin`: "Your current PIN is not correct."); 400 rather than 401 so the app does not treat it as an expired session. Mobile: Profile → Change PIN (`/profile/pin`, every role; `AuthRepository.setPin`).
 
-#### POST /api/auth/verify-pin
+#### PUT /api/families/{familyId}/members/{memberId}/pin  (FF-174)
 
-| Field | Value |
-|---|---|
-| Auth required | NO |
-| Rate limit | None |
+The **FamilyAdmin only** sets or resets any other member's PIN (any role). Body `{ "Pin": "482913" }` (6 digits, same rules as set-pin).
+Permission: Authentication·CreateUpdate. A Parent is refused (403). The caller cannot use it on their own account (400 — use Change PIN).
+Saving clears the lockout (`FailedLoginAttemptCount = 0`, `LockoutUntil = NULL`) and sets `PinChangedAt = NULL`, so the member may change the PIN at once.
 
-**Request DTO — `VerifyPinRequest`:**
+#### POST /api/families/{familyId}/members  (FF-174 change)
 
-| Field | Type | Required | Constraint |
-|---|---|---|---|
-| `UserId` | `Guid` | YES | The child's UserId — resolved from join code + name picker flow |
-| `Pin` | `string` | YES | 4-digit numeric |
+`AddMemberRequest` gains a required `Pin` (6 digits, same rules). A **new** account gets that PIN (hashed). If the mobile number already belongs to
+an account, the account's own PIN is left alone.
 
-**Response DTO — `ApiResponse<AuthResponse>`:** Same shape as verify-otp response.
+#### POST /api/admin/families  (FF-174)
 
-**Business rules:**
-- User looked up by `UserId`. If not found → 400.
-- PIN not yet set (`Users.PinHash IS NULL`) → 400.
-- PBKDF2/SHA256 comparison using `CryptographicOperations.FixedTimeEquals` (timing-attack safe).
-  See Drift Entry 011 (resolved: PBKDF2 confirmed in Phase 02 implementation).
-- JWT and refresh token issued on success, same as OTP verify flow.
-- **Child login flow:** Client first uses join code → `GET /families/children` to get name list →
-  child picks name → client gets `UserId` → then calls `POST /auth/verify-pin { UserId, Pin }`.
+SuperAdmin only. Body `{ FamilyName, City?, AdminName, AdminPhoneNumber, Pin }`. Creates the FamilyAdmin user (hashed PIN), the family (free-trial plan,
+join code), its trial subscription and the FamilyAdmin membership in **one transaction**. A mobile number that already has an account → 409 (its PIN is never touched).
+Response `{ FamilyId, FamilyName, City, JoinCode, AdminUserId, AdminName, AdminPhoneNumber }`. The self-service `POST /families` is no longer called by the app.
 
-**Error cases:**
+#### PUT /api/admin/families/{familyId}/admin-pin  (FF-174)
 
-| Condition | Status |
-|---|---|
-| UserId not found, PIN not set, or wrong PIN | 401 — all throw `UnauthorizedAccessException("PIN is invalid.")`. Error message is deliberately vague to prevent user enumeration. |
+SuperAdmin only. Body `{ "Pin": "…" }`. Sets or resets that family's FamilyAdmin PIN (clears lockout and `PinChangedAt`).
 
 ---
 
@@ -714,9 +613,10 @@ The OTP store enforces the rolling request limit in SQL. Middleware writes the 4
 | `FullName` | `NVARCHAR(200)` | NOT NULL | — |
 | `Email` | `NVARCHAR(300)` | NULL | Optional at registration |
 | `ProfilePhotoUrl` | `NVARCHAR(500)` | NULL | S3 URL |
-| `PinHash` | `NVARCHAR(500)` | NULL | PBKDF2/SHA256. Format: `v1.{base64(salt)}.{base64(hash)}` |
-| `PasswordHash` | `NVARCHAR(512)` | NULL | PBKDF2/SHA256. Same format as `PinHash`. Used by `POST /auth/login`. |
-| `IsDefaultPassword` | `BIT` | NOT NULL, DEFAULT 0 | `1` = account is on the seeded default password (123456). Flag for future forced-change enforcement. |
+| `PinHash` | `NVARCHAR(500)` | NULL | The one credential (6-digit PIN). PBKDF2/SHA256. Format: `v1.{base64(salt)}.{base64(hash)}` |
+| `PasswordHash` | `NVARCHAR(512)` | NULL | **Unused since FF-174** (passwords removed; the one-off script sets it to NULL). Column kept. |
+| `IsDefaultPassword` | `BIT` | NOT NULL, DEFAULT 0 | **Unused since FF-174.** Column kept. |
+| `PinChangedAt` | `DATETIME2` | NULL | FF-174 (scripts `135_AlterUser_AddPinChangedAt.sql` / PostgreSql `135_UserPinChangedAt.sql`). When the user last changed their **own** PIN; NULL = never or reset by an admin. Drives the once-per-24-hours rule. |
 | `FcmToken` | `NVARCHAR(500)` | NULL | Updated on each login via `PUT /users/{id}/fcm-token` |
 | `IsPhoneVerified` | `BIT` | NOT NULL, DEFAULT 0 | — |
 | `IsActive` | `BIT` | NOT NULL, DEFAULT 1 | Set to 0 when family blocked (Phase 19) |
@@ -755,7 +655,7 @@ The OTP store enforces the rolling request limit in SQL. Middleware writes the 4
 #### Local Dev Seed Accounts
 - **Script:** `104_AddIsDefaultPassword_SeedTestUsers.sql`
 - **Family:** Sharma Test Family · JoinCode: `TEST01` · Plan: Premium
-- One user per role, all password `123456`, `IsDefaultPassword = 1`.
+- One user per role. Local-development seed only (password `123456` from before FF-174, no longer usable: sign-in is by PIN). Never used on the live system.
 
 | Phone | Role (int) | Name |
 |---|---|---|
@@ -769,12 +669,9 @@ The OTP store enforces the rolling request limit in SQL. Middleware writes the 4
 - ChildProfile seeded for Arjun (Grade 6, St. Xavier School).
 - TeacherProfile seeded for Anjali (Mathematics, TeacherType: `School`).
 
-#### OTP Storage — dbo.tblOtpRequest
+#### OTP Storage — dbo.tblOtpRequest (removed from use by FF-174)
 
-- **Script:** `106_CreateOtpRequest.sql`. `OtpRequestId` is the BIGINT PK and `Id` is a SQL-generated GUID. The schema includes the standard audit columns.
-- **Challenge columns:** `PhoneNumberHash`, `TokenHash`, and `OtpHash` are 32-byte digests. `ExpiresAt` is UTC, `AttemptCount` tracks incorrect entries, and `IsConsumed` prevents replay.
-- **Indexes:** filtered `PhoneNumberHash, DateCreated` for the rolling quota and unique `TokenHash` for verification.
-- `uspInsertOtpRequest` serializes issuance per phone and counts the previous 60 minutes before inserting. `uspUpdateOtpRequestByTokenHash` verifies and updates each eligible challenge atomically.
+- OTP sign-in no longer exists. Table `tblOtpRequest` and procedures `uspInsertOtpRequest` / `uspUpdateOtpRequestByTokenHash` / `uspDeleteOtpRequestByAge` are left in the database but nothing calls them. Dropping them is a separate, approved change.
 
 ---
 
@@ -785,22 +682,19 @@ The OTP store enforces the rolling request limit in SQL. Middleware writes the 4
    - Every phone is an Indian mobile number: **10 digits starting with 6, 7, 8 or 9**, stored as `+91XXXXXXXXXX`.
    - Backend single source: `FamilyFirst.Application/Common/Models/IndianPhoneNumber.cs` —
      `Pattern = ^(\+91)?[6-9]\d{9}$`, `CountryCode = "+91"`, `Normalize()` → `+91` + 10 digits.
-   - Validators: `SendOtpRequestValidator`, `VerifyOtpRequestValidator`, `AddMemberRequestValidator` (DB rule from
-     `tblRegularExpression` **AND** the hard `IndianPhoneNumber.IsValid` check) and the new
-     `LoginWithPasswordRequestValidator`. `SendOtp.CountryCode` and `LoginWithPassword.CountryCode` must be `+91`
-     (LoginWithPassword also accepts empty). Failure → 400 with
+   - Validators: `LoginWithPinRequestValidator`, `AddMemberRequestValidator`, `AdminCreateFamilyRequestValidator` (DB rule from
+     `tblRegularExpression` **AND** the hard `IndianPhoneNumber.IsValid` check). `LoginWithPin.CountryCode` must be `+91` or empty. Failure → 400 with
      "Enter a valid 10-digit Indian mobile number starting with 6, 7, 8 or 9."
    - `AuthService.NormalizePhoneNumber` / `FamilyService.NormalizePhoneNumber` always produce `+91` + 10 digits;
      `User.CountryCode` is always `+91`.
-   - DB rules: script `124_UpdateRegularExpressions_IndiaOnly.sql` sets PhoneNumber (SendOtp, VerifyOtp, AddMember)
-     to `^(\+91)?[6-9]\d{9}$` and SendOtp CountryCode to `^\+91$`. Regex rules are cached at startup by
+   - DB rules: script `124_UpdateRegularExpressions_IndiaOnly.sql` sets PhoneNumber (AddMember)
+     to `^(\+91)?[6-9]\d{9}$`. Regex rules are cached at startup by
      `CacheWarmupService` — restart the API after running the script.
    - Mobile: `Mobile/src/core/utils/indianPhone.ts` (`INDIA_COUNTRY_CODE`, `toIndianMobileDigits`,
      `isValidIndianMobile`, `toIndianE164`, `INDIAN_MOBILE_ERROR`). Every phone input shows a fixed `+91` prefix
-     with a 10-digit numeric field — PhoneLogin, OtpVerify (resend), AddMember, FamilySetupWizard (elder phone),
+     with a 10-digit numeric field — PhoneLogin, AddMember, Admin Add family,
      EditHealthProfile (doctor + emergency contact). There is **no country picker** anywhere
-     (`COUNTRY_PHONE_OPTIONS` removed). `AuthRepository.loginWithPassword/sendOtp` keep their signatures and are
-     always called with `'+91'`.
+     (`COUNTRY_PHONE_OPTIONS` removed). `AuthRepository.loginWithPin` is always called with `'+91'`.
    - English only: the app has no language picker or translation files (removed 2026-11-22; `core/i18n/` deleted,
      `AppConfig.defaultLocale = 'en-IN'`). Backend `User.PreferredLanguage` accepts only `"en"`.
    - **Dates/times always render in `en-IN` (DD/MM/YYYY):** use `APP_LOCALE` from `Mobile/src/core/utils/format.ts`
@@ -815,25 +709,15 @@ The OTP store enforces the rolling request limit in SQL. Middleware writes the 4
      sessionId/subjectName; studentCount = session record count) and `createSession` (sends `subjectName`,
      `HH:mm:ss` times — audit F-P5-3 resolved). Verified live: list 200, create 201.
 
-1. **OTP rate limit:** Three requests per normalized phone in a rolling 60-minute SQL window. A fourth request returns HTTP 429 with `OTP_Rate_Limit`. Consumed and expired challenges count until their request leaves the window.
+1. **No OTP (FF-174, founder 2026-12-23):** OTP, MSG91 and every OTP table/worker/middleware are out of the sign-in path. The mobile number is not verified by an SMS code any more: the FamilyAdmin (or SuperAdmin) who adds the person and tells them their PIN vouches for the number.
 
-2. **OTP expiry:** Five minutes. Five wrong attempts lock the challenge. A successful challenge can be consumed only once. Expired, mismatched, consumed, or locked challenges return the same HTTP 401.
+2. **Nobody signs up alone:** no endpoint creates an account on first sign-in. The **SuperAdmin** adds a family with its FamilyAdmin and first PIN (`POST /admin/families`); the **FamilyAdmin** adds every member with their first PIN (`POST /families/{id}/members`). A user with no account or no PIN cannot sign in.
 
-3. **OTP storage and masking:** SQL stores:
-   - a keyed **HMAC-SHA256 digest of the normalized phone** (label `FamilyFirst OTP phone v1`; R2, 2026-11-21);
-   - a SHA-256 digest of the opaque 256-bit reference token;
-   - an HMAC-SHA256 digest of the OTP (label `FamilyFirst OTP v1`).
-
-   The HMAC key material is `Otp:HashSecret` when configured (a dedicated secret that can be rotated without
-   touching JWT), otherwise `Jwt:Secret`. Rotating either invalidates pending OTPs only. The plain SHA-256 phone
-   digest was replaced because the Indian mobile-number space is small enough to enumerate.
-
-   **Development JWT key:** when `Jwt:Secret` is missing or a `<placeholder>` in Development, `Program.cs`
+3. **Development JWT key:** when `Jwt:Secret` is missing or a `<placeholder>` in Development, `Program.cs`
    substitutes a random per-process key and logs a warning. Refresh tokens are stored in the database, so clients
-   re-authenticate silently. Production still fails startup through `ValidateOnStart`. OtpService masks phone numbers in logs and emits the code only in Development when MSG91 is unconfigured. HTTP client logging is disabled for the MSG91 client because its request URI contains secrets.
+   re-authenticate silently. Production still fails startup through `ValidateOnStart`.
 
-4. **Auto user creation:** A new `Users` row is created on the first successful `POST /auth/verify-otp`
-   for a phone number that has no existing record. No explicit registration endpoint.
+4. **Existing accounts at rollout (FF-174):** the one-off tool `API/Tools/PinHashTool` hashes a temporary 6-digit PIN per mobile number (typed hidden, never saved) and prints `UPDATE` statements that set `PinHash`, `PasswordHash = NULL`, `PinChangedAt = NULL` and clear the lockout. No PIN is stored in the repository. Everyone changes the temporary PIN after first sign-in.
 
 5. **JWT access token expiry:** 60 minutes from issuance.
 
@@ -844,27 +728,22 @@ The OTP store enforces the rolling request limit in SQL. Middleware writes the 4
 8. **Refresh token rotation:** Every `POST /auth/refresh-token` call revokes the submitted token
    and issues a new one. Re-using a revoked token → `401 Unauthorized`.
 
-9. **PIN format:** Exactly 4 numeric digits. Validated by FluentValidation in `PinRequestValidators`.
+9. **PIN format (FF-174):** exactly **6** numeric digits, not all the same digit, not `123456` or `654321`. Validated by FluentValidation in `PinRequestValidators` (rules `SetPin`/`VerifyPin` in `tblRegularExpression`, script `135`, fallback `\A\d{6}\z`). The vault emergency PIN (`UpdateVaultSettings.EmergencyPin`) is a separate 4-digit code and is unchanged.
 
 10. **PIN storage:** PBKDF2/SHA256 hash in `Users.PinHash`. Format: `v1.{base64(16-byte-salt)}.{base64(32-byte-hash)}`.
     100,000 iterations. Comparison uses `CryptographicOperations.FixedTimeEquals` to prevent timing attacks.
     Plaintext never stored.
 
-11. **Child PIN auth:** Child role uses `POST /auth/verify-pin` — no OTP required.
-    PIN must be set first via `POST /auth/set-pin` (requires a valid JWT from the parent or the child account).
+11. **One sign-in for every role (FF-174):** `POST /auth/login { PhoneNumber, CountryCode, Pin }` for SuperAdmin, FamilyAdmin, Parent, Teacher, Child and Elder. There is no per-role sign-in and no hand-over from another person's phone.
 
-12. **Elder PIN auth:** Same as Child — `POST /auth/verify-pin`. No OTP.
-    **PIN sign-in is restricted to Child and Elder (R2, 2026-11-21).** `VerifyPinAsync` resolves the primary active
-    `FamilyMembers` row. Any other role, no membership, or `IsActive = 0` returns `401 Invalid_User` with the same
-    vague message, so an adult's PIN can never bypass OTP or password sign-in.
+12. **Who sets PINs (FF-174):** the FamilyAdmin gives every new member a first PIN when adding them and can reset any member's PIN later (`PUT /families/{id}/members/{id}/pin`); the SuperAdmin does the same for a family's FamilyAdmin. Each user changes their own PIN with the current PIN, **once per 24 hours** (rule 20). An admin reset clears the limit.
 
 13. **JWT standard claims:** `UserId`, `FamilyId`, `FamilyMemberId`, `PlanCode`, `Role`.
     `FamilyId`, `FamilyMemberId`, `PlanCode` are populated only when a `FamilyMembers` row exists
     (after Phase 03 family creation). Absent until then.
     **Role fallback when no FamilyMembers row exists:**
-    - `POST /auth/verify-otp` → `Role = "Parent"` in JWT
-    - `POST /auth/verify-pin` → `Role = "Child"` in JWT
-    Actual role is always resolved from the active `FamilyMembers` row when one exists.
+    - `POST /auth/login` with no membership → `Role = "Parent"` in JWT (not expected: every account is added to a family)
+    Actual role is always resolved from the primary active `FamilyMembers` row when one exists (SuperAdmin included).
 
 14. **JWT Child claims:** `ChildProfileId` — added to Child tokens after Phase 04 creates `ChildProfiles`.
 
@@ -873,18 +752,11 @@ The OTP store enforces the rolling request limit in SQL. Middleware writes the 4
 16. **Maintenance mode bypass:** `POST /auth/*` routes bypass `MaintenanceModeMiddleware`
     so SuperAdmin can sign in while maintenance mode is active.
 
-17. **Password login:** `POST /api/auth/login` accepts `{ PhoneNumber, CountryCode, Password }`.
-    Password verified against `Users.PasswordHash` using the same PBKDF2/SHA256 algorithm as PIN
-    (format: `v1.{base64(16-byte-salt)}.{base64(32-byte-hash)}`, 100,000 iterations).
-    Not found / wrong password / inactive → `401` (vague, no enumeration).
-    On success: `LastLoginAt` updated, JWT + refresh token issued. Role resolved from `FamilyMembers` row.
+17. **Password login removed (FF-174):** `POST /auth/login` takes `Pin`, not `Password`. `Users.PasswordHash` and `IsDefaultPassword` are unused.
 
-18. **IsDefaultPassword flag:** `Users.IsDefaultPassword BIT DEFAULT 0`. Set to `1` for seed/provisioned
-    accounts using the default password `123456`. Intended for future forced-change enforcement on first
-    real login. Does not block login — flag is informational only at this stage.
+18. **PIN hashing:** PBKDF2/SHA256, `v1.{base64(16-byte-salt)}.{base64(32-byte-hash)}`, 100,000 iterations, fixed-time compare.
 
-19. **Credential lockout (R2, script `120_AlterUser_AddLoginLockout.sql`):** applies to PIN (`/auth/verify-pin`)
-    and password (`/auth/login`) sign-in. It does not apply to OTP, which has its own 5-attempt challenge lock.
+19. **Credential lockout (R2, script `120_AlterUser_AddLoginLockout.sql`):** applies to PIN sign-in (`POST /auth/login`).
     - **Columns:** `tblUser.FailedLoginAttemptCount INT NOT NULL DEFAULT 0` and `tblUser.LockoutUntil DATETIME2 NULL` (UTC).
     - **Lock:** 5 consecutive failures set `LockoutUntil = now + 15 min` and reset the counter to 0.
       `AuthService.MaxFailedLoginAttempts` = 5 and `LoginLockoutDuration` = 15 min.
@@ -894,58 +766,41 @@ The OTP store enforces the rolling request limit in SQL. Middleware writes the 4
     - **While locked:** every attempt, including a correct one, returns **HTTP 429 `Account_Locked`** (error code 41).
       PBKDF2 is not evaluated, which also removes the CPU-DoS vector.
     - **Success:** the counter resets to 0 and `LockoutUntil` becomes NULL.
-    - **Inactive users:** OTP (existing user), PIN and password sign-in all return 401.
+    - **Inactive users:** sign-in returns 401 (same generic message).
 
 20. **Per-IP throttling (R2):** ASP.NET Core rate limiter policy `auth-credentials`
     (`FamilyFirst.API/Configuration/AuthRateLimiting.cs`).
     - **Scope:** a fixed window of `RateLimiting:AuthPermitPerMinute` (default **10**) requests per minute per client
-      IP, on `/auth/login`, `/auth/send-otp`, `/auth/verify-otp` and `/auth/verify-pin`.
+      IP, on `/auth/login`.
     - **Not limited:** `refresh-token` (256-bit random tokens; avoids throttling families behind a shared NAT),
       `set-pin`, `revoke-token` and `me`.
     - **Rejection:** HTTP 429 `Too_Many_Requests` (error code 42) with a DB-driven message and a `Retry-After` header.
     - The partition key is `Connection.RemoteIpAddress`. **[VERIFY deployment]** Behind a reverse proxy or load
       balancer, `ForwardedHeaders` must be configured, or all users share one bucket.
-    - The per-phone OTP quota (rule 1) is still mapped to 429 by `RateLimitingMiddleware`, now with a DB-driven message.
 
-21. **OTP row retention (R2, script `121_CreateSP_DeleteOtpRequestByAge.sql`):** `OtpCleanupWorker` runs one minute
-    after startup and then every 24 hours.
-    - **Physical delete:** it **physically deletes** `tblOtpRequest` rows with `DateCreated` older than **24 hours**
-      through `dbo.uspDeleteOtpRequestByAge` (`@CutoffUtc`, `@BatchSize`; returns `DeletedCount`).
-    - **Batching:** batches of 5,000, looping until a batch is short. `IDX_tblOtpRequest_DateCreated` supports the
-      range delete.
-    - **Approval:** the founder approved the hard delete on 2026-11-21. Rows hold only digests of single-use codes.
-      This is a documented exception to the soft-delete rule.
-    - **Retention:** 24 hours is far beyond the 5-minute OTP lifetime and the 60-minute quota window, so purging never
-      affects the 3/hr limit.
+21. **Own PIN change once per 24 hours (FF-174):** `POST /auth/set-pin` needs the current PIN and is refused (400, message with the time it opens again, IST) when
+    `Users.PinChangedAt` is less than 24 hours old. The window is rolling from the last own change (`AuthService.PinChangeInterval`). A PIN set or reset by the
+    FamilyAdmin / SuperAdmin leaves `PinChangedAt = NULL`, so the person can change it immediately. Sign-in never blocks a person who has changed their PIN.
+
+22. **Removed with OTP (FF-174):** `OtpCleanupWorker`, `SqlOtpStore`, `OtpService`, `RateLimitingMiddleware` (it only mapped the OTP quota), the `Otp` configuration section and
+    the MSG91 dependency. The PostgreSQL/SQL Server OTP table and routines remain unused until a separate approved clean-up.
 
 ---
 
 ### 2.5 Flow Summaries
 
-#### Flow 1 — OTP Login (Phone)
+#### Flow 1 — Sign-in (mobile number + PIN, every role; FF-174)
 
 ```
-Trigger       : User enters phone number on login screen
-→ API call    : POST /api/auth/send-otp { PhoneNumber, CountryCode }
-→ Validation  : E.164 format check, then atomic 3-per-rolling-hour quota → 429 if exceeded
-→ DB operation: INSERT a five-minute tblOtpRequest challenge with hashed phone, token, and code.
-→ Response    : 200 ApiResponse<SendOtpResponse>
-→ Side effect : MSG91 HTTP API dispatches OTP SMS to PhoneNumber.
-                With unset provider config, Development logs the code with a masked phone.
-                Other environments return 503 OTP_Provider_Not_Configured.
-```
-
-#### Flow 2 — OTP Verification (Login / Register)
-
-```
-Trigger       : User submits the OTP received via SMS
-→ API call    : POST /api/auth/verify-otp { PhoneNumber, OtpToken, OtpCode }
-→ Validation  : Check SQL challenge, expiry, and attempt count. Ineligible or failed attempts return 401.
-→ DB operation: Consume a successful challenge or increment its failure count.
-                On success, create a Users row if needed (PhoneNumber, CreatedAt, IsActive=1).
+Trigger       : User enters their mobile number and taps the 6-digit PIN pad (auto-submits on the 6th digit)
+→ API call    : POST /api/auth/login { PhoneNumber, CountryCode: "+91", Pin }
+→ Validation  : Indian mobile format; PIN exactly 6 digits. Unknown number / wrong PIN / no PIN / inactive → same 401.
+                Locked (5 wrong PINs in a row) → 429 Account_Locked for 15 minutes.
+→ DB operation: Success: reset FailedLoginAttemptCount, LockoutUntil = NULL, LastLoginAt = now.
                 INSERT into RefreshTokens (UserId, TokenHash=SHA256(newToken), ExpiresAt=+30d).
-→ Response    : 200 ApiResponse<AuthResponse> { AccessToken, RefreshToken, ExpiresIn, User }
-→ Side effect : JWT (60 min) and refresh token (30 days) issued to client.
+→ Response    : 200 ApiResponse<AuthResponse> { AccessToken, RefreshToken, User, Role }
+→ Side effect : JWT (60 min) and refresh token (30 days) issued. Role comes from the primary active FamilyMembers row.
+React Screen  : Mobile/src/features/auth/PhoneLoginScreen.tsx (/login); AuthRepository.loginWithPin.
 ```
 
 #### Flow 3 — Token Refresh
@@ -975,117 +830,38 @@ Trigger       : User taps logout
 → Side effect : Refresh token marked revoked. Client must discard both tokens locally.
 ```
 
-#### Flow 5 — PIN Set
+#### Flow 5 — Change Your Own PIN (every role; FF-174, FF-054)
 
 ```
-Trigger       : Parent/FamilyAdmin sets PIN for Child, or any user sets their own PIN
-→ API call    : POST /api/auth/set-pin { Pin } — JWT required
-→ Validation  : Pin must be exactly 4 numeric digits → 400 if not
-→ DB operation: UPDATE Users SET PinHash=PBKDF2(pin), UpdatedAt=GETUTCDATE() WHERE Id=<userId>.
-→ Response    : 200 ApiResponse<>
-→ Side effect : None.
+Trigger       : Profile → Change PIN (/profile/pin): current PIN, new PIN, repeat
+→ API call    : POST /api/auth/set-pin { Pin, CurrentPin } — JWT required
+→ Validation  : Pin exactly 6 digits, not all the same digit, not 123456 / 654321 → 400.
+                CurrentPin must match → 400 (CurrentPin). Changed less than 24 hours ago → 400 (Pin) with the time it opens again.
+→ DB operation: UPDATE Users SET PinHash = PBKDF2(pin), PinChangedAt = now WHERE UserId = <jwt user>.
+→ Response    : 200 ApiResponse<bool>
+React Screen  : features/profile/screens/ChangePinScreen.tsx (also linked from Child settings).
 ```
 
-#### Flow 6 — PIN Login
+#### Flow 6 — FamilyAdmin Sets or Resets a Member's PIN (FF-174; was Parent/FamilyAdmin for Child/Elder only)
 
 ```
-Trigger       : Child or Elder enters PIN on login screen
-→ API call    : POST /api/auth/verify-pin { UserId, Pin }
-→ Validation  : Users lookup by UserId → 401 if not found (error message: "PIN is invalid.");
-                Users.PinHash IS NULL or PBKDF2 mismatch → 401 (same message — no enumeration)
-→ DB operation: UPDATE Users SET LastLoginAt=GETUTCDATE() WHERE UserId=<userId>.
-                INSERT into RefreshTokens (UserId, Token=SHA256(newToken), ExpiresAt=+30d).
-→ Response    : 200 ApiResponse<AuthResponse> { AccessToken, RefreshToken, Role="Child", User }
-→ Side effect : JWT (60 min) and refresh token (30 days) issued. Role fallback = "Child" if
-                no FamilyMembers row exists.
+Entry Points    : Add member (first PIN) · Family members → member details → Set PIN (/parent/members/:memberId/pin, MemberPinEditor.tsx)
+API Endpoints   : POST /api/families/{familyId}/members (Pin) · PUT /api/families/{familyId}/members/{memberId}/pin { Pin }
+Validation      : 6 digits, not all the same digit, not 123456 / 654321 (DB rule SetPin/Pin, fallback \A\d{6}\z). Mobile mirrors it (core/utils/pin.ts).
+DB Tables       : tblUser (PinHash; on reset FailedLoginAttemptCount = 0, LockoutUntil = NULL, PinChangedAt = NULL), tblFamilyMember.
+Business Rules  : Caller must be the FamilyAdmin of {familyId} and hold Authentication·CreateUpdate. Any member role (not the caller: use Change PIN).
+                  The PIN is never logged or returned. The admin shares it; the member changes it in Profile.
+Failure Cases   : 400 invalid PIN · 403 caller not FamilyAdmin (Parent included) · 400 own account · 400 member outside the family.
 ```
 
-#### Flow 6b — Parent / FamilyAdmin Sets or Resets a Child / Elder PIN (2026-11-23)
+#### Flow 6a — SuperAdmin Adds a Family and Resets the FamilyAdmin's PIN (FF-174)
 
 ```
-Flow Name       : Set / reset Child or Elder sign-in PIN
-Entry Points    : /parent/members (FamilyMembersScreen.tsx) → "Set PIN" on a Child or Elder card
-                  → MemberPinEditor.tsx (inline panel: New PIN + Confirm PIN)
-API Endpoint    : PUT /api/families/{familyId}/members/{memberId}/pin   (FamiliesController.SetMemberPin)
-Request DTO     : SetMemberPinRequest { Pin: string (required) }
-Response DTO    : ApiResponse<bool> { data: true, message: "PIN updated." }
-Validation Rules: SetMemberPinRequestValidator → PinValidator: exactly 4 digits (DB regex "SetPin"/"Pin",
-                  fallback \A\d{4}\z) and not all the same digit (1111 rejected). Mobile mirrors the rule and
-                  also requires New PIN == Confirm PIN before calling the API.
-DB Tables       : tblFamilyMember (target lookup, family-scoped via IMasterDataResolver), tblUser
-                  (PinHash = PBKDF2 via PinHasher.Hash; FailedLoginAttemptCount = 0; LockoutUntil = NULL).
-Business Rules  : Caller must be Parent or FamilyAdmin of {familyId} AND hold Authentication·CreateUpdate.
-                  Target must be an active Child or Elder member of the same family. Saving clears any lockout.
-                  The PIN is never logged or returned. Existing POST /auth/set-pin (own PIN) is unchanged.
-Role Gate       : Caller Parent (3) / FamilyAdmin (2). Target Child (4) / Elder (6).
-Failure Cases   : 400 invalid PIN · 403 caller not Parent/FamilyAdmin · 403 target not Child/Elder ·
-                  400 Invalid_MasterData for a memberId outside the family.
-React Screen(s) : FamilyMembersScreen.tsx (canManagePins = Parent || FamilyAdmin; isPinRole = Child || Elder),
-                  MemberPinEditor.tsx, FamilyRepository.setMemberPin, MasterApiReference.Families.MemberPin.
-Notes on Drift  : Replaces the removed Development default PIN. Verified live 2026-11-23: 1111 → 400, 2580 → 200
-                  then verify-pin 200; Parent → FamilyAdmin target 403; Child caller 403.
-```
-
-#### Flow 6a — Child / Elder PIN Sign-in by Device Hand-over (2026-11-22; replaces join-code lookup)
-
-```
-Flow Name       : Child / Elder PIN sign-in (parent hands over the device)
-Entry Points    : /child-login (ChildLoginScreen.tsx — route unchanged)
-                  Reached from ParentSettingsScreen "Switch to child / elder", ParentProfileScreen shortcut
-                  "Switch to child / elder", and PhoneLoginScreen "How children and elders sign in".
-UI Trigger      : Parent/FamilyAdmin taps "Switch to child / elder" → child/elder taps their name → 4-digit PIN pad
-                  auto-submits on the 4th digit.
-API Endpoints   : 1) GET  /api/families/{familyId}/members   (parent's JWT; existing endpoint)
-                  2) POST /api/auth/verify-pin                (anonymous path in apiClient; existing endpoint)
-                  3) POST /api/auth/revoke-token              (revokes the parent's refresh token; existing endpoint)
-Request DTO     : verify-pin { UserId: Guid (FamilyMemberDto.UserId of the chosen member), Pin: string(4 digits) }
-                  revoke-token { RefreshToken: parent's refresh token } + parent's Bearer header
-Response DTO    : verify-pin → ApiResponse<AuthResponse> { AccessToken, RefreshToken, User, Role }
-Validation Rules: Screen lists members only when the signed-in user is Parent or FamilyAdmin AND has a familyId;
-                  list filtered to Role Child (4) / Elder (6) with a non-empty userId.
-                  PIN rules unchanged (Flow 6 + §2.4: PIN 4 digits, Child/Elder only, lockout per R2).
-                  A Child/Elder can sign in only after a Parent/FamilyAdmin has set their PIN (Flow 6b). The
-                  temporary Development default PIN (1234) was REMOVED 2026-11-23.
-DB Tables       : FamilyMembers + Users (read, via members API); Users.PinHash / lockout columns, RefreshTokens
-                  (verify-pin); RefreshTokens.RevokedAt (revoke-token).
-Business Rules  : No anonymous discovery of a family's members — without a signed-in parent the screen only shows
-                  instructions + "Parent sign in". On PIN success: SecureStorageService.clearAll() (also invalidates
-                  the parent's emergency offline cache scope) → revoke the parent refresh token (fire-and-forget,
-                  logged on failure) → AuthContext.handleAuthResponse(child/elder session) → navigate('/').
-                  FCM re-binds automatically because App.tsx re-initializes FCMService on user.id change.
-Role Gate       : Hand-over opened by Parent (3) / FamilyAdmin (2); PIN sign-in only for Child (4) / Elder (6).
-Failure Cases   : Members load fails → FFErrorState with retry. No Child/Elder → FFEmptyState
-                  (FamilyAdmin gets "Add a member" → /parent/add-member). Wrong PIN / non-PIN role → 401 message
-                  shown, PIN cleared, parent session untouched. Locked out → API lockout message (R2), parent
-                  session untouched.
-React Screen(s) : features/auth/ChildLoginScreen.tsx (/child-login); FamilyRepository.getMembers (FamilyMember.userId
-                  added 2026-11-22); AuthRepository.verifyPin / AuthRepository.logout.
-Notes on Drift  : The old flow called GET /families/children?joinCode=… which had NO backend route (always failed).
-                  Join code removed by founder decision 2026-11-22 — Drift Entry 086.
-```
-
-#### Flow 8 — Password Login
-
-```
-Entry Points  : PhoneLoginScreen.tsx (/phone-login) — manual form
-                PhoneLoginScreen.tsx — DEV-ONLY quick-role panel (one-tap, temp, remove before prod)
-UI Trigger    : "Sign In" button (manual) or role card tap (dev panel)
-API Endpoint  : POST /api/auth/login
-Request DTO   : { PhoneNumber: string, CountryCode: string, Password: string }
-Response DTO  : ApiResponse<AuthResponse> { AccessToken, RefreshToken, Role, User (UserDto) }
-Validation    : PhoneNumber normalized to E.164 by NormalizePhoneNumber(). Password non-empty.
-DB Tables     : tblUser (read by PhoneNumber + write LastLoginAt) · tblFamilyMember (read for role)
-                tblRefreshToken (insert new row) · tblChildProfile / tblTeacherProfile (read for JWT claims)
-Business Rules: Users.PasswordHash verified via PBKDF2/SHA256 FixedTimeEquals.
-                Users.IsActive must be 1.
-                Role resolved from FamilyMember.Role; fallback "Parent" if no membership.
-Role Gate     : Public (no JWT required)
-Failure Cases : 401 — user not found, wrong password, or IsActive=0 (all return same vague message)
-React Screen  : Mobile/src/features/auth/PhoneLoginScreen.tsx · route /phone-login
-Demo Behavior : N/A — this is a live-only flow. AppConfig.isDemo=false.
-Notes on Drift: Password login replaces the previous OTP two-step flow on PhoneLoginScreen.
-                OtpVerifyScreen.tsx and sendOtp/verifyOtp in AuthRepository still exist and are
-                not removed — kept for future reinstatement. PhoneLoginScreen no longer calls them.
+Entry Points    : Families (+) → Add family (/admin/families/new, AdminAddFamilyScreen) · Family details → Reset administrator PIN (/admin/families/:id/admin-pin)
+API Endpoints   : POST /api/admin/families { FamilyName, City, AdminName, AdminPhoneNumber, Pin } · PUT /api/admin/families/{familyId}/admin-pin { Pin }
+Business Rules  : SuperAdmin only. One transaction creates the FamilyAdmin user, family, trial subscription and FamilyAdmin membership. A number that already
+                  has an account → 409 (its PIN is not touched). Nobody can create a family or an account on their own.
+React Screen(s) : features/admin/screens/AdminFamilyScreens.tsx; AdminRepository.createFamily / setFamilyAdminPin.
 ```
 
 #### Flow 7 — Get Current User
@@ -1111,9 +887,9 @@ Trigger       : App boot / profile screen load
 
 | Screen | File | Route | Notes |
 |---|---|---|---|
-| Phone + password login | `PhoneLoginScreen.tsx` | `/phone-login` | Calls `POST /auth/login` via `AuthRepository.loginWithPassword`. Includes DEV-ONLY quick-role panel (amber card, 6 role buttons, one-tap login — **remove before production**). |
-| OTP verification | `OtpVerifyScreen.tsx` | `/otp-verify` | Retained but no longer the primary login path. `sendOtp`/`verifyOtp` in `AuthRepository` still functional. |
-| PIN entry (Child/Elder) | `ChildLoginScreen.tsx` | `/child-login` | Unchanged |
+| Mobile + 6-digit PIN login (every role, FF-174) | `PhoneLoginScreen.tsx` | `/login` | Calls `POST /auth/login` via `AuthRepository.loginWithPin`; PIN pad auto-submits on the 6th digit. `/otp-verify`, `/child-login` and `/family-setup` redirect to `/login`. |
+| Change PIN (every role, FF-174) | `profile/screens/ChangePinScreen.tsx` | `/profile/pin` | `AuthRepository.setPin`; once in 24 hours. |
+| Add family / reset FamilyAdmin PIN (SuperAdmin, FF-174) | `admin/screens/AdminFamilyScreens.tsx` | `/admin/families/new`, `/admin/families/:familyId/admin-pin` | `AdminRepository.createFamily`, `setFamilyAdminPin`. |
 | Demo role select | `DemoLoginScreen.tsx` | `/demo-login` | Unchanged |
 | Splash / init | `SplashScreen.tsx` | `/splash` | Unchanged |
 
@@ -1121,10 +897,8 @@ Trigger       : App boot / profile screen load
 
 | Method | Endpoint | Notes |
 |---|---|---|
-| `loginWithPassword(phone, countryCode, password)` | `POST /auth/login` | Primary login method. Calls `handleAuthResponse()` in `AuthContext` on success. |
-| `sendOtp(phone, countryCode)` | `POST /auth/send-otp` | Retained — not currently used by PhoneLoginScreen. |
-| `verifyOtp(phone, otpToken, otpCode)` | `POST /auth/verify-otp` | Retained — not currently used by PhoneLoginScreen. |
-| `verifyPin(userId, pin)` | `POST /auth/verify-pin` | Used by `ChildLoginScreen.tsx` — unchanged. |
+| `loginWithPin(phone, countryCode, pin)` | `POST /auth/login` | The one sign-in for every role. Calls `handleAuthResponse()` in `AuthContext` on success. |
+| `setPin(pin, currentPin)` | `POST /auth/set-pin` | Change your own PIN (6 digits, once in 24 hours). |
 
 **DEV-ONLY Quick Login Panel (PhoneLoginScreen.tsx — remove before production):**
 - Amber dashed card above the main form. 6 role buttons (2-column grid).
@@ -1152,7 +926,6 @@ Trigger       : App boot / profile screen load
 
 | Dependency | What is needed | Why |
 |---|---|---|
-| MSG91 SMS gateway | `Otp` config section in `appsettings.json` (API key, sender ID, template ID) | OTP SMS dispatch for phone login |
 | JWT signing infrastructure | `Jwt` config section (signing key, issuer, audience, expiry values) | Access token and refresh token generation |
 | `FamilyMembers` table (Phase 03) | Active membership row for current user | `FamilyId`, `FamilyMemberId`, `PlanCode`, `Role` JWT claims — absent until Phase 03 |
 | `ChildProfiles` table (Phase 04) | Active child profile for current user | `ChildProfileId` JWT claim — absent until Phase 04 |
@@ -9910,19 +9683,19 @@ Escalation config → FF-052 · AC-09 campaign targeting by module adoption → 
 
 | Role | Int Value | Who | Daily Usage | Emotional Goal | Auth Method |
 |---|---|---|---|---|---|
-| SuperAdmin | 1 | App Owner / Platform Operator | 15 min/day | Power & Control | Phone OTP → JWT |
-| FamilyAdmin | 2 | Head of Family | 10 min/week | Empowered CEO | Phone OTP → JWT |
-| Parent | 3 | Mother / Father | 3 min/day | Calm & In Control | Phone OTP → JWT |
-| Child | 4 | Son / Daughter (age 5–17) | 5–10 min/day | Motivated & Seen | 4-digit PIN → JWT |
-| Teacher | 5 | School / Tuition / Subject Teacher | 60 sec/session | Respected & Efficient | Phone OTP → JWT |
-| Elder | 6 | Grandparent / Uncle / Aunt | 5 min/day | Included & Warm | 4-digit PIN → JWT |
+| SuperAdmin | 1 | App Owner / Platform Operator | 15 min/day | Power & Control | Mobile + 6-digit PIN → JWT |
+| FamilyAdmin | 2 | Head of Family | 10 min/week | Empowered CEO | Mobile + 6-digit PIN → JWT |
+| Parent | 3 | Mother / Father | 3 min/day | Calm & In Control | Mobile + 6-digit PIN → JWT |
+| Child | 4 | Son / Daughter (age 5–17) | 5–10 min/day | Motivated & Seen | Mobile + 6-digit PIN → JWT |
+| Teacher | 5 | School / Tuition / Subject Teacher | 60 sec/session | Respected & Efficient | Mobile + 6-digit PIN → JWT |
+| Elder | 6 | Grandparent / Uncle / Aunt | 5 min/day | Included & Warm | Mobile + 6-digit PIN → JWT |
 
 **JWT lifetime:** Access token 60 minutes. Refresh token 30 days (all roles).
 
-**PIN rules (Child and Elder):**
-- Set via `POST /api/auth/set-pin` (requires valid JWT — PIN set after OTP verification on first join).
-- Authenticated via `POST /api/auth/verify-pin` → returns JWT.
-- PIN is 4 digits. No OTP flow for subsequent logins.
+**PIN rules (every role, FF-174):**
+- The FamilyAdmin sets each member's first PIN when adding them (and can reset it); the SuperAdmin does so for a FamilyAdmin. A user changes their own PIN via `POST /api/auth/set-pin` (current PIN required, once per 24 hours).
+- Signed in via `POST /api/auth/login` (mobile number + PIN) → returns JWT.
+- PIN is exactly 6 digits (not all the same digit, not 123456 / 654321). There is no OTP anywhere.
 
 ---
 
@@ -9966,7 +9739,7 @@ Escalation config → FF-052 · AC-09 campaign targeting by module adoption → 
 
 | Module / Operation | SA | FA | P | C | T | E |
 |---|---|---|---|---|---|---|
-| **Auth — send/verify OTP** | Public | Public | Public | Public | Public | Public |
+| **Auth — login (mobile + PIN)** | Public | Public | Public | Public | Public | Public |
 | **Auth — me, refresh, revoke** | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Auth — set-pin / verify-pin** | — | — | — | ✓ | — | ✓ |
 | **Family — create family** | ✓ | ✓ | — | — | — | — |
@@ -10840,7 +10613,7 @@ src/
       LocalNotificationService.tsx ← LocalNotificationProvider + useLocalNotification()
       NotificationPayloadHandler.ts ← deep-link routing from FCM payload
     repositories/
-      AuthRepository.ts           ← sendOtp, verifyOtp, verifyPin, logout, getMe
+      AuthRepository.ts           ← loginWithPin, setPin, logout, getMe
     router/
       AppRouter.tsx               ← BrowserRouter Routes — all screen routes declared
       DeepLinkHandler.ts          ← FCM deep-link path → navigate()
@@ -10851,8 +10624,8 @@ src/
 
   features/
     auth/
-      SplashScreen.tsx, PhoneLoginScreen.tsx, OtpVerifyScreen.tsx,
-      ChildLoginScreen.tsx, DemoLoginScreen.tsx
+      SplashScreen.tsx, PhoneLoginScreen.tsx,
+      DemoLoginScreen.tsx
       components/  PinPad.tsx
 
     parent/
@@ -11248,9 +11021,9 @@ Routes are declared in `src/core/router/AppRouter.tsx`. See §20.3 for access by
 
 | Screen | Route | API Call |
 |---|---|---|
-| `PhoneLoginScreen` | `/login` | `POST /api/auth/send-otp` |
-| `OtpVerifyScreen` | `/otp-verify` | `POST /api/auth/verify-otp` |
-| `ChildLoginScreen` | `/child-login` | `GET /api/families/children`, `POST /api/auth/verify-pin` |
+| `PhoneLoginScreen` | `/login` | `POST /api/auth/login` |
+| `ChangePinScreen` | `/profile/pin` | `POST /api/auth/set-pin` |
+| `AdminAddFamilyScreen` / `AdminFamilyAdminPinScreen` | `/admin/families/new`, `…/:familyId/admin-pin` | `POST /api/admin/families`, `PUT /api/admin/families/{familyId}/admin-pin` |
 | `apiClient.ts` (interceptor) | — | `POST /api/auth/refresh-token` |
 | logout (`useAuth`) | — | `POST /api/auth/revoke-token` |
 

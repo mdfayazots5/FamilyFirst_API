@@ -1,3 +1,4 @@
+using FamilyFirst.Application.DTOs.Admin;
 using FamilyFirst.Application.DTOs.Family;
 using FamilyFirst.Domain.Entities;
 using FamilyFirst.Domain.Enums;
@@ -23,6 +24,12 @@ public interface IFamilyService
     Task<bool> SetMemberPinAsync(Guid currentUserId, Guid familyId, Guid memberId, SetMemberPinRequest request, CancellationToken cancellationToken);
 
     Task<FamilyDashboardDto> GetDashboardAsync(Guid currentUserId, Guid familyId, CancellationToken cancellationToken);
+
+    /// <summary>FF-174: the SuperAdmin adds a family with its FamilyAdmin and first PIN (nobody signs up on their own).</summary>
+    Task<AdminCreateFamilyResponse> AdminCreateFamilyAsync(string? currentUserRole, AdminCreateFamilyRequest request, CancellationToken cancellationToken);
+
+    /// <summary>FF-174: the SuperAdmin sets or resets a family's FamilyAdmin PIN.</summary>
+    Task<bool> AdminSetFamilyAdminPinAsync(string? currentUserRole, Guid familyId, SetMemberPinRequest request, CancellationToken cancellationToken);
 }
 
 public interface IFamilyRepository
@@ -38,6 +45,9 @@ public interface IFamilyRepository
     Task<bool> UserOwnsActiveFamilyAsync(Guid userId, CancellationToken cancellationToken);
 
     Task AddFamilyGraphAsync(Family family, Subscription subscription, FamilyMember familyMember, CancellationToken cancellationToken);
+
+    /// <summary>Adds a new user, their family, its trial subscription and the FamilyAdmin membership in one transaction.</summary>
+    Task AddFamilyWithNewAdminAsync(User adminUser, Family family, Subscription subscription, FamilyMember adminMember, CancellationToken cancellationToken);
 
     Task UpdateAsync(Family family, CancellationToken cancellationToken);
 }
