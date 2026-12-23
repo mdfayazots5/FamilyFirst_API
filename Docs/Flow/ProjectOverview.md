@@ -881,6 +881,17 @@ Trigger       : App boot / profile screen load
 
 ---
 
+### 2.5c Navigation and screen rules from the 2026-12-23 phone review (FF-176)
+
+- **Portrait only** (manifest `screenOrientation`, plus `screen.orientation.lock` in browsers).
+- **One place per module:** Notifications only through the header bell; Settings only through Profile (the SuperAdmin's Settings is the Config tab); Log out only in Profile. Elder bottom tabs are Home and Calendar. A Home block never repeats a bottom tab.
+- **Number keyboard** for every PIN and number field (`inputMode`), guarded by `core/utils/numericInputs.test.ts`.
+- **One Save per form**, at the bottom. Long add/edit forms use `FFStepForm` (Step 1 of 2, Next, Back, one Save): Create Event and New task template so far.
+- **Calendar:** every event is placed on its own local day (all-day events included) and a repeating event (`FREQ=…;BYDAY=…`) appears on every day it happens (`features/calendar/recurrence.ts`).
+- **Names:** the seeded accounts store the role inside the name ("Arjun Sharma (Child)"); the API client strips it (`core/utils/names.ts`) so the role is shown once.
+
+---
+
 ### 2.5b Family Voice Call (FF-175, 2026-12-23)
 
 Free voice call between members of the same family, in the app and on the browser site (same React code). Voice notes wait for S3 (FF-055 / FF-060); Google Drive / Calendar unchanged.
