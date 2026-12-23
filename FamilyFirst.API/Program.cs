@@ -63,9 +63,29 @@ builder.Services.AddHostedService<NotificationDeliveryWorker>();
 builder.Services.AddHostedService<MorningDigestWorker>();
 builder.Services.AddHostedService<EveningDigestWorker>();
 builder.Services.AddHostedService<WeeklyDigestWorker>();
+// FF-175: family voice-call signalling (SignalR). Calls carry only who calls whom and WebRTC setup messages.
+builder.Services.AddSignalR();
+// The hub's WebSocket URL carries the access token in its query string; the default request log line would print it.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+builder.Services.AddSingleton<Microsoft.AspNetCore.SignalR.IUserIdProvider, FamilyFirst.API.Hubs.CallUserIdProvider>();
+builder.Services.AddSingleton<FamilyFirst.API.Hubs.CallTimeouts>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        // Browsers cannot set an Authorization header on a WebSocket: the hub takes the token from the query string.
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var token = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/hubs/call"))
+                {
+                    context.Token = token;
+                }
+
+                return Task.CompletedTask;
+            }
+        };
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -122,6 +142,7 @@ app.UseAuthentication();
 app.UseMiddleware<MaintenanceModeMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<FamilyFirst.API.Hubs.CallHub>("/hubs/call");
 
 app.Run();
 

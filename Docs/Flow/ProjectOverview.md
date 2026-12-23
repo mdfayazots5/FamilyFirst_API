@@ -881,6 +881,20 @@ Trigger       : App boot / profile screen load
 
 ---
 
+### 2.5b Family Voice Call (FF-175, 2026-12-23)
+
+Free voice call between members of the same family, in the app and on the browser site (same React code). Voice notes wait for S3 (FF-055 / FF-060); Google Drive / Calendar unchanged.
+
+- **Audio:** WebRTC audio only, peer to peer, free Google STUN. No audio passes through or is stored on the server.
+- **Signalling:** SignalR hub `/hubs/call` (`CallHub`, JWT in the `access_token` query string; the default request-start log is silenced so the token is not logged). Client → server: `Call(calleeUserId)`, `Answer(callId)`, `Decline(callId)`, `End(callId, reason)`, `Signal(callId, kind offer|answer|ice, payload)`. Server → client: `IncomingCall`, `CallAnswered`, `CallTaken` (answered or declined on another device), `CallEnded {reason}`, `Signal`. Errors are the short codes `not-allowed`, `busy`, `gone`, `invalid`.
+- **API:** `GET /api/calls/ice-servers` (STUN; optional TURN from `Calls:Turn:Urls/Username/Credential` configuration, so no credentials ship in the app).
+- **Rules (`CallService`):** both people must be active members of the **same family** with role FamilyAdmin, Parent, Child or Elder (Teacher and SuperAdmin cannot call or be called); one call per person (busy → 409); ring time-out 45 s → Missed; an offline callee → Missed at once ("not reachable"); only the callee answers or declines; the caller may cancel; either side ends an answered call; the hub's disconnect ends the person's call.
+- **Call log:** `tblVoiceCall` (migration `PostgreSql/136_VoiceCall.sql`, `Scripts/136_CreateVoiceCall.sql`; Status Ringing / Answered / Declined / Missed / Ended / Failed, times, EndReason). A **Missed call** in-app notification (`ReferenceType = VoiceCall`, deep link `/call/{callerUserId}`) is written for the callee.
+- **Mobile:** `core/calls/CallEngine.ts` (state machine), `CallProvider.tsx` (hub connection while signed in), `Ringtone.ts` (Web Audio beeps + vibrate), `features/calls/CallLayer.tsx` (incoming and in-call screens, "Call by phone" `tel:` fallback), `CallFamilyCard.tsx` (Child and Elder), Call button on Member details (FamilyAdmin / Parent), route `/call/:userId` (call back). Android manifest: `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`.
+- **Limits:** rings only while the app or site is open (a closed app needs Firebase push, FF-059); STUN only, so some calls on mobile data may not connect (then "Could not connect" + Call by phone; a TURN relay can be added later); one API instance and WebSockets on the host are required [VERIFY on Render]; browsers play the ringtone only after the page has been touched once [VERIFY on phone].
+
+---
+
 ### 2.6 React/TypeScript Integration
 
 **Status: Implemented.** `Mobile/src/features/auth/` (confirmed from code inspection 2026-05-30).

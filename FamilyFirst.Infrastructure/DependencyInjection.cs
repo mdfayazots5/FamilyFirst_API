@@ -41,6 +41,9 @@ public static class DependencyInjection
         services.AddScoped<INotificationPreferenceService, NotificationPreferenceService>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IVoiceCallRepository, VoiceCallRepository>();
+        services.AddSingleton<ICallRegistry, CallRegistry>();
+        services.AddScoped<ICallService, CallService>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IFamilyRepository, FamilyRepository>();
         services.AddScoped<IFamilyMemberRepository, FamilyMemberRepository>();
