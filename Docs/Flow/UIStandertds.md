@@ -44,6 +44,8 @@ Use the token classes only. **No `white`, `gray-*`, `slate-*`, `black/N` or hex 
 
 No gradients by role.
 
+**Dynamic Island (founder, 2026-12-23).** Short app messages use one black capsule at the top (`FFIsland`, `DynamicIsland`): save results, offline, in-app notifications, an incoming call and a minimised call. One at a time, newest first; a second line makes it a panel. Do not add other toasts or top banners. It is drawn inside the app only.
+
 **Frosted glass (founder, 2026-12-23).** The page has soft colour washes behind it; `bg-surface`, `bg-fill` and the bars are see-through, so the values above for them are the base tone, not an opaque fill. Use `bg-surface-solid` wherever content sits on top of other content. Blur only on bars and sheets, never on every card (scrolling speed).
 
 ### 1.2 Type
