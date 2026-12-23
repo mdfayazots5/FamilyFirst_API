@@ -44,7 +44,7 @@ Use the token classes only. **No `white`, `gray-*`, `slate-*`, `black/N` or hex 
 
 No gradients by role.
 
-**Island surfaces (founder, 2026-12-24).** The tab bar, header icon buttons, stat tiles, bottom sheets and the add button use `.ff-island`: black with coloured accents in both themes. Long reading content stays on glass cards.
+**Island surfaces (founder, 2026-12-24).** The tab bar, header icon buttons, stat tiles, bottom sheets and the add button use `.ff-island`: black with coloured accents in both themes. Every card and panel (`bg-surface`, `ff-card`) is an island too (founder, "change entire app"); the glass is on the buttons and the backdrop.
 
 **Liquid glass (founder, 2026-12-24).** The backdrop is our own flowing blue and teal artwork (`src/assets/backdrop-*.svg`). Every filled button is a glass capsule, applied from its colour class in `index.css`; give a row that is a button `text-left` or `data-row` so it keeps its shape. The phone tab bar is a floating glass capsule.
 
