@@ -44,6 +44,10 @@ Use the token classes only. **No `white`, `gray-*`, `slate-*`, `black/N` or hex 
 
 No gradients by role.
 
+**Island surfaces (founder, 2026-12-24).** The tab bar, header icon buttons, stat tiles, bottom sheets and the add button use `.ff-island`: black with coloured accents in both themes. Long reading content stays on glass cards.
+
+**Liquid glass (founder, 2026-12-24).** The backdrop is our own flowing blue and teal artwork (`src/assets/backdrop-*.svg`). Every filled button is a glass capsule, applied from its colour class in `index.css`; give a row that is a button `text-left` or `data-row` so it keeps its shape. The phone tab bar is a floating glass capsule.
+
 **Dynamic Island (founder, 2026-12-23).** Short app messages use one black capsule at the top (`FFIsland`, `DynamicIsland`): save results, offline, in-app notifications, an incoming call and a minimised call. One at a time, newest first; a second line makes it a panel. Do not add other toasts or top banners. It is drawn inside the app only.
 
 **Frosted glass (founder, 2026-12-23).** The page has soft colour washes behind it; `bg-surface`, `bg-fill` and the bars are see-through, so the values above for them are the base tone, not an opaque fill. Use `bg-surface-solid` wherever content sits on top of other content. Blur only on bars and sheets, never on every card (scrolling speed).
