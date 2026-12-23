@@ -1,188 +1,68 @@
 # FamilyFirst — UI Design System
-**Version 4.0 — Premium Mobile-First Design System**
-**Applies to: ALL 85 screens (all modules) — No screen is exempt**
-**Codex must read this entire file before touching any UI file. No exceptions.**
+**Version 5.0 — Apple-style (founder decision 2026-12-23)**
+**Applies to every screen, Android and web. Read this before touching any UI file.**
+
+Where a later section of this file disagrees with sections 0–1, sections 0–1 win.
 
 ---
 
 ## 0. Design Philosophy
 
-FamilyFirst is a **premium family management platform**. Every screen must feel:
+The app looks and behaves like a first-party iPhone app: clear, content first, calm, consistent.
 
-- **Warm** — Families, not enterprises. Homes, not command centers.
-- **Trustworthy** — Clean, structured, and calm. No visual noise.
-- **Premium** — Elevated typography, soft shadows, purposeful spacing. Feels like it costs ₹999/month.
-- **Role-aware** — Each role has a distinct emotional tone (see §4). A child's screen feels different from a teacher's.
-- **Efficient** — Users are busy. Every screen must surface the most important action in under 2 seconds.
+- One job per screen. Controls stay quiet; content stands out.
+- White and grey grouped surfaces, generous spacing, one tint colour.
+- Light and dark themes are both designed. Every change is checked in both.
+- Still a family app: plain English, no technical or military wording.
 
-### What This App Must NOT Feel Like
-
-| ❌ Prohibited Aesthetic | Why It's Wrong |
-|---|---|
-| Military / tactical / surveillance software | "TACTICAL STATION", "GLOBAL INTEL", "GATE >", "TELEMETRY", "DUMP_LOG", "BOOTING_COMMAND_STATION" destroy trust with families |
-| Raw developer tool | Terminal log panels, system status monitors, "STATION_ONLINE", "CORE_OS_v3.4.0" are for engineers, not parents |
-| Enterprise SaaS | Cold grids, monospaced fonts, pulse arrays, "UPTIME_PULSE_ARRAY" on a parent dashboard are alienating |
-| Cheap consumer app | Gradients on gradients, neon colors, emoji overload on non-child screens |
-| Chinese/foreign-language UI | Greeting text like `晨 MORNING` is completely wrong for this Indian family platform |
-| Surveillance aesthetic | `Fingerprint`, `Radar`, `Network`, `Terminal`, `Cpu`, `Workflow`, `Layers`, `Command` icons have no place in a family app |
-
-### What This App MUST Feel Like
-
-- A trusted family companion — warm cream base, navy anchors, gold rewards
-- Premium iOS/Android native apps (Apple Health, Google Photos, Notion, Headspace)
-- Role-aware: Parent gets calm; Child gets joy; Elder gets warmth; Teacher gets speed; SuperAdmin gets clarity
+### Kept founder decisions
+- No back arrows (Android back and browser back work). Forms keep **Cancel**.
+- One Save per form, at the bottom. One place per module. Portrait only.
+- Form fields are one size: 44 px.
 
 ---
 
-## 1. Design Tokens — Single Source of Truth
+## 1. Design Tokens — Single Source of Truth (`src/index.css`)
 
-### 1.1 Color Palette
+### 1.1 Colour
+Use the token classes only. **No `white`, `gray-*`, `slate-*`, `black/N` or hex values for surfaces, text or borders** — they do not change with the theme.
 
-| Token Name | Hex | CSS Variable | Tailwind Class | Usage |
-|---|---|---|---|---|
-| `primary` | `#1A2E4A` | `--color-primary` | `text-primary` / `bg-primary` | Headers, key text, nav bar, primary buttons |
-| `accent` | `#C8922A` | `--color-accent` | `text-accent` / `bg-accent` | Gold highlights, coins, rewards, premium badges, active nav |
-| `success` | `#2D6A4F` | `--color-success` | `text-success` / `bg-success` | Confirmations, attendance present, task complete, streaks |
-| `alert` | `#C1121F` | `--color-alert` | `text-alert` / `bg-alert` | Errors, destructive actions, SOS, urgent alerts |
-| `background` | `#F8F4EE` | `--color-bg-cream` | `bg-bg-cream` | All page backgrounds — warm cream, never pure white |
-| `surface` | `#FFFFFF` | — | `bg-white` | Card backgrounds, modals, drawers |
-| `surface-warm` | `#FDF9F4` | — | `bg-[#FDF9F4]` | Elevated card variation, inner sections |
-| `border` | `#E8E2D9` | — | `border-black/5` | Card borders, dividers — warm, never cold gray |
-| `text-primary` | `#1A2E4A` | — | `text-primary` | Primary text — headings, key values |
-| `text-secondary` | `#5A6A7A` | — | `text-gray-500` | Supporting text, labels, timestamps |
-| `text-muted` | `#9BA8B5` | — | `text-gray-400` | Placeholder text, empty states, hint text |
-| `text-on-dark` | `#FFFFFF` | — | `text-white` | Text on dark/primary backgrounds |
-| `coin-gold` | `#F0A500` | — | `text-amber-500` | Coin values, reward icons — brighter gold than accent |
-| `streak-fire` | `#E8521A` | — | `text-orange-600` | Streak counts, fire icons |
-
-**Role gradient pairs (header backgrounds only):**
-
-| Role | Gradient | Badge color |
-|---|---|---|
-| Parent | `from-[#1A2E4A] to-[#2A4A6A]` | `#2D6A4F` (green) |
-| Child | `from-[#1A2E4A] to-[#2A3F6A]` | `#C8922A` (gold) |
-| Elder | `from-[#2A3A4A] to-[#3A4A5A]` | `#7B9E87` (soft green) |
-| Teacher | `from-[#1A2E4A] to-[#243755]` | `#4A7FA5` (steel blue) |
-| SuperAdmin | `from-[#0F1E30] to-[#1A2E4A]` | `#C8922A` (gold) |
-| FamilyAdmin | `from-[#1A2E4A] to-[#243755]` | `#C8922A` (gold) |
-
-### 1.2 Typography
-
-**Three fonts. Each has one job. No mixing or overriding.**
-
-| Use Case | Font | `font-` class | Weight | Style |
-|---|---|---|---|---|
-| Page hero title | Poppins | `font-display` | `font-bold` (700) | Never italic |
-| Section heading | Poppins | `font-display` | `font-semibold` (600) | Never italic |
-| Card title | Poppins | `font-display` | `font-semibold` (600) | Never italic |
-| Body / paragraph | Nunito | `font-body` | `font-normal` (400) | Never italic |
-| Supporting label | Nunito | `font-body` | `font-semibold` (600) | Never italic |
-| Numbers / coins / metrics | Space Grotesk | `font-numbers` | `font-medium` (500) | Never italic |
-| Badge / pill text | Nunito | `font-body` | `font-bold` (700) | UPPERCASE, max 2 words |
-| Button text | Nunito | `font-body` | `font-bold` (700) | Title case |
-
-**Font weight cap — ENFORCED:**
-- Maximum weight is `font-bold` (700). `font-black` (900) is **PROHIBITED everywhere** — it produces the military/harsh look.
-- `font-extrabold` (800) is prohibited on any text visible to end users.
-
-**Italic — ENFORCED:**
-- `italic` is **PROHIBITED on all UI text** except for genuine quoted speech or publication titles.
-- No italic headings. No italic badges. No italic button labels. No italic section titles.
-
-**ALL CAPS rules:**
-- Badges (`FFBadge`): UPPERCASE is allowed. Max 2 words. Max 12 characters.
-- Section headers (`FFSectionHeader`): UPPERCASE is allowed. Max 3 words.
-- Everything else: Title Case or sentence case only. **No ALL CAPS headings, labels, or descriptions.**
-
-**Letter-spacing cap:**
-- `tracking-wider` (`0.05em`) is the maximum for body/label text.
-- `tracking-widest` (`0.1em`) is allowed ONLY on badge pill text.
-- `tracking-[0.2em]` and wider are **PROHIBITED everywhere** — they produce the military stencil look.
-
-**Type Scale — Mobile First:**
-
-| Context | Mobile | sm: | lg: |
+| Class | Light | Dark | Use |
 |---|---|---|---|
-| Hero title | `text-xl` (20px) | `sm:text-2xl` | `lg:text-3xl` |
-| Section heading | `text-sm` (14px) | `sm:text-base` | `lg:text-lg` |
-| Card title | `text-sm` (14px) | `sm:text-base` | `lg:text-lg` |
-| Card metric / number | `text-2xl` (24px) | `sm:text-3xl` | `lg:text-4xl` |
-| Body text | `text-sm` (14px) | same | `lg:text-base` |
-| Supporting label | `text-xs` (12px) | same | `lg:text-sm` |
-| Badge / pill | `text-[10px]` | same | same |
-| Button label | `text-sm` (14px) | same | `lg:text-base` |
+| `bg-canvas` | #F2F2F7 | #000000 | Page background |
+| `bg-surface` | #FFFFFF | #1C1C1E | Cards, sheets, fields |
+| `bg-fill` / `bg-fill-strong` | #EFEFF4 / #E5E5EA | #2C2C2E / #3A3A3C | Chips, insets, pressed rows, tracks |
+| `text-label` | #111114 | #FFFFFF | Titles and body |
+| `text-label-2` | #55555C | #AEAEB4 | Supporting text |
+| `text-label-3` | #6C6C72 | #98989F | Hints, placeholders, icons |
+| `border-separator` | grey 18% | grey 55% | Hairlines and dividers |
+| `bg-tint` (+ `text-white`) | #1A2E4A | #3566CF | Primary buttons, selected chips |
+| `text-tint-text`, `bg-tint-text/10` | #1A2E4A | #8AB4FF | Links, active tab, tinted washes |
+| `bg-accent` / `text-gold-text` | #C8922A / #84590F | #D9A441 / #E5B75C | **Coins and rewards only** |
+| `bg-success` / `text-success-text` | #2D6A4F | #2F7D5C / #63D49C | Done, present |
+| `bg-alert` / `text-alert-text` | #C1121F | #C9303A / #FF7A72 | Errors, destructive, SOS |
 
-**PROHIBITED typography values:**
-- `text-4xl` or larger as a mobile base — must use responsive prefix (`sm:`, `lg:`)
-- `text-5xl`, `text-6xl`, `text-7xl`, `text-8xl` — never used in any FamilyFirst screen
-- `font-black`, `font-extrabold`
-- `italic` on any label, heading, badge, or button
-- `tracking-[0.2em]` or wider
-- `whitespace-nowrap` on text reaching the screen edge
-- ALL CAPS on headings longer than 3 words
+No gradients by role.
 
-### 1.3 Spacing Scale
+### 1.2 Type
+- One family: `-apple-system`, then bundled **Inter**. `font-display`, `font-body` and `font-numbers` all resolve to it; numbers are tabular.
+- Large title 34/41 bold (`.ff-large-title`) · title 20 semibold · row title 16 semibold · body 15–16 · supporting 13 · caption 12 (minimum).
+- Weights 400, 600, 700. Never 800/900, never italic.
+- Sentence case. No ALL CAPS labels.
 
-| Context | Mobile | sm: | lg: |
-|---|---|---|---|
-| Page horizontal padding | `px-4` | `sm:px-6` | `lg:px-8` |
-| Page vertical padding | `py-5` | `sm:py-6` | `lg:py-8` |
-| Card internal padding | `p-4` | `sm:p-5` | `lg:p-6` |
-| Between sections | `space-y-6` | `sm:space-y-8` | `lg:space-y-10` |
-| Card gap in grid | `gap-3` | `sm:gap-4` | `lg:gap-6` |
-| Header height | `h-16` (64px) | `sm:h-16` | `lg:h-16` |
-| Bottom nav height | `h-16` (64px) | same | same |
-| Bottom padding (clears nav) | `pb-24` | same | same |
+### 1.3 Spacing and shape
+- 4/8 px grid. Page side padding 16 px (owned by the shell). 16 px between groups.
+- Radius: `rounded-ff-sm` 10 · `rounded-ff` 14 · `rounded-ff-lg` 22 · sheets 22 top · pills full.
+- Touch targets at least 44 px.
+- Shadows are barely there (`shadow-card`); depth comes from surface contrast and blur.
 
-**PROHIBITED spacing values:**
-- `p-8`, `p-10`, `p-12`, `p-14` as mobile base — use `p-4 sm:p-5 lg:p-6`
-- `space-y-16`, `space-y-24`, `space-y-32` as mobile base
-- `gap-8`, `gap-10` as mobile base
-- `pb-48`, `pb-36` — bottom padding never exceeds `pb-24`
-- `p-14`, `lg:p-14`, `lg:py-14` — never use on mobile, extreme on desktop
+### 1.4 Materials and icons
+- Header and tab bar are translucent with blur (`.ff-glass`).
+- Icons: `lucide-react`, stroke 2, 20 px inline and 24 px in the tab bar.
 
-### 1.4 Border Radius Scale
-
-| Context | Class | px equivalent |
-|---|---|---|
-| Page card | `rounded-ff` | 16px (`--radius-ff`) |
-| Inner card / sub-card | `rounded-ff-sm` | 8px (`--radius-ff-sm`) |
-| Large card / hero | `rounded-ff-lg` | 24px (`--radius-ff-lg`) |
-| Button (primary) | `rounded-ff-sm` or `rounded-xl` | 8–12px |
-| Badge / pill | `rounded-full` | 50% |
-| Input field | `rounded-xl` | 12px |
-| Bottom sheet / drawer | `rounded-t-3xl` | 24px top only |
-| Icon container | `rounded-ff-sm` or `rounded-xl` | 8–12px |
-
-**PROHIBITED radius values:**
-- `rounded-[28px]`, `rounded-[32px]`, `rounded-[40px]`, `rounded-[48px]`, `rounded-[56px]`, `rounded-[64px]` — arbitrarily large radii produce the "soft toy" look
-- `rounded-none` on cards or buttons — always use at least `rounded-xl`
-- `rounded-3xl` as mobile default (only acceptable on drawers/sheets)
-
-### 1.5 Shadow System
-
-These values MUST be set in `index.css` under `@theme`. The existing cold gray shadows must be replaced.
-
-```css
-/* In index.css @theme block: */
---shadow-card: 0 2px 12px rgba(26, 46, 74, 0.08), 0 1px 4px rgba(26, 46, 74, 0.04);
---shadow-elevated: 0 8px 32px rgba(26, 46, 74, 0.12), 0 2px 8px rgba(26, 46, 74, 0.06);
---shadow-header: 0 1px 8px rgba(26, 46, 74, 0.10);
---shadow-pressed: 0 1px 4px rgba(26, 46, 74, 0.10);
-
-/* Remove or replace: */
-/* --shadow-premium: 0 4px 12px rgba(0, 0, 0, 0.05);  ← cold gray, REMOVE */
-/* --shadow-premium-hover: 0 8px 20px rgba(0, 0, 0, 0.08);  ← cold gray, REMOVE */
-/* --shadow-premium-lg: 0 12px 24px rgba(0, 0, 0, 0.1);  ← cold gray, REMOVE */
-```
-
-Usage:
-- `shadow-card` — all standard FFCards
-- `shadow-elevated` — modals, drawers, action sheets
-- `shadow-header` — AppNavShell top header
-- `shadow-pressed` — active/pressed card state
-- **PROHIBITED:** `shadow-md`, `shadow-lg`, `shadow-xl`, `shadow-2xl` Tailwind defaults — they are cold and gray
-- **PROHIBITED:** `shadow-primary/30`, `shadow-2xl shadow-primary/20` — these are the military dramatic glow look
+### 1.5 Motion
+- Spring-like easing, under 350 ms, interruptible. Press feedback on every control.
+- Respect Reduce Motion.
 
 ---
 
@@ -191,44 +71,10 @@ Usage:
 All shared components live in `Mobile/src/shared/components/`. All names use `FF` prefix.
 
 ### 2.1 FFCard
-
-The foundational card. Every card in the app uses this or its variants.
-
-```tsx
-// FFCard.tsx — required implementation
-interface FFCardProps {
-  children: React.ReactNode;
-  variant?: 'default' | 'warm' | 'primary' | 'accent';
-  className?: string;
-  onClick?: () => void;
-  hoverable?: boolean;
-}
-
-// Variant base classes:
-// default: "bg-white border border-black/5 shadow-card"
-// warm:    "bg-[#FDF9F4] border border-black/5 shadow-card"
-// primary: "bg-gradient-to-br from-[#1A2E4A] to-[#2A4A6A] border-none shadow-elevated"
-// accent:  "bg-white border border-accent/20 shadow-card"
-
-// All variants share: rounded-ff p-4 transition-all duration-150
-// hoverable=true adds: cursor-pointer active:scale-[0.99] active:shadow-pressed
-```
-
-**NEVER add `shadow-2xl`, `shadow-xl`, `shadow-primary/30` to FFCard — always use `shadow-card`.**
+`bg-surface rounded-ff p-4`, no border, no gradient. A list is one card with `divide-separator` rows (`FFListCard` + `FFListRow`).
 
 ### 2.2 FFButton
-
-```
-Primary:   bg-primary text-white rounded-xl h-12 px-5 font-body font-bold text-sm
-Secondary: border border-primary text-primary bg-transparent (same shape)
-Accent:    bg-accent text-white (same shape — child CTAs, rewards)
-Destructive: bg-alert text-white (same shape — delete, SOS)
-Ghost:     bg-transparent text-primary no border (inline links only)
-
-All buttons: min h-12 (48px). Never smaller.
-Active state: opacity-80 scale-[0.97] — no dramatic shadow glow.
-PROHIBITED on buttons: italic, font-black, tracking-[0.2em]+, uppercase on Primary/Secondary
-```
+Primary `bg-tint text-white` · secondary (outline) `bg-fill text-tint-text` · ghost `text-tint-text` · destructive `bg-alert text-white`. Height 48 px, semibold, press = scale 0.97.
 
 ### 2.3 FFAvatar
 
@@ -284,70 +130,10 @@ Never show raw error codes, stack traces, or technical messages to users.
 ```
 
 ### 2.8 AppNavShell
+Translucent header with a compact title that appears once the large title has scrolled away; bell and avatar on the right. Tab screens show a small date above a large "Hi {name}". Bottom tab bar: translucent, icon and label (both mandatory), active `text-tint-text`, inactive `text-label-2`. Desktop keeps a side bar with the same tokens.
 
-The shell layout with top header, bottom nav (mobile), and sidebar (desktop).
-
-**Top header spec:**
-```
-Height: h-16 (64px)
-Background: bg-white border-b border-black/5
-Left: App logo icon (32x32, bg-primary rounded-xl) + "FamilyFirst" text (font-display font-bold text-xl text-primary)
-      + "PREMIUM CARE" subline (text-[9px] font-body font-bold tracking-wider text-accent uppercase)
-Right: Bell (with unread badge) + Avatar/User icon + Logout button
-Shadow: shadow-header
-```
-
-**Bottom navigation (mobile) — MANDATORY RULES:**
-```
-Height: h-16 (64px)
-Background: bg-primary
-Position: fixed bottom-0 left-0 right-0 (NOT floating with bottom-4 margin)
-Border top: border-t border-white/10
-
-Each nav item MUST have BOTH:
-  - Icon: Lucide icon, size 22, centered
-  - Label: text-[10px] font-body font-semibold mt-0.5 (below icon)
-
-Active: icon + label text-accent; 3px rounded-full dot above icon bg-accent
-Inactive: icon + label text-white/50
-PROHIBITED: icon-only nav (no label). Labels are MANDATORY on all mobile nav items.
-PROHIBITED: floating nav with bottom margin (use bottom-0 flush to edge)
-```
-
-**Sidebar (desktop only):**
-```
-Width: w-64
-Background: bg-white border-r border-black/5
-Active item: bg-primary text-white rounded-ff-sm
-Inactive item: text-gray-400 hover:bg-gray-50 hover:text-primary
-```
-
-### 2.9 FFPageHeader ← REQUIRED SHARED COMPONENT (create if not present)
-
-Every screen uses this. Never build a custom header in a screen file.
-
-```tsx
-// Mobile/src/shared/components/FFPageHeader.tsx
-interface FFPageHeaderProps {
-  title: string;                    // Max 24 chars. Title Case. No ALL CAPS.
-  subtitle?: string;                // Optional supporting line below title
-  showBack?: boolean;               // Shows chevron-left; onClick calls navigate(-1)
-  rightAction?: React.ReactNode;    // Max 2 icon buttons (44x44 touch target)
-  variant?: 'home' | 'detail';     // home = logo+name; detail = back+title
-}
-
-// Base styles:
-// bg-primary, h-16, px-4, flex items-center justify-between
-// shadow-header, sticky top-0 z-40
-
-// Home variant left slot:
-//   Logo icon (24x24 text-accent) + "FamilyFirst" (font-display font-bold text-base text-white)
-//   + role subtitle (text-accent text-[10px] font-body font-semibold uppercase tracking-wider)
-
-// Detail variant left slot:
-//   ChevronLeft (24x24, text-white, 44x44 touch target button)
-//   + title (font-display font-semibold text-base text-white truncate)
-```
+### 2.9 FFPageHeader
+Every screen uses it. It publishes title, subtitle and one action to the shell. No back arrow.
 
 ### 2.10 FFSectionHeader ← REQUIRED SHARED COMPONENT (create if not present)
 
