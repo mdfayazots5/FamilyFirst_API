@@ -18,6 +18,11 @@ public sealed class AddMemberRequestValidator : AbstractValidator<AddMemberReque
         RuleFor(request => request.FullName).SetValidator(new FullNameValidator(rules, "AddMember"));
         RuleFor(request => request.Role).SetValidator(new AssignableRoleValidator());
         RuleFor(request => request.LinkType).SetValidator(new LinkTypeValidator());
+
+        RuleFor(request => request.Pin)
+            .NotEmpty()
+            .Must(pin => PinValidator.IsValid(rules, "SetPin", pin))
+            .WithMessage(PinValidator.StrongPinMessage);
     }
 }
 

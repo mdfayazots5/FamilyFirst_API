@@ -33,74 +33,6 @@ public sealed class SqlServerRulesTests
             .Should().Be(1);
     }
 
-    [SqlServerFact]
-    public async Task Otp_expires_after_five_minutes_and_cannot_be_verified_after_expiry()
-    {
-        var store = CreateOtpStore();
-        var phone = RandomNumberGenerator.GetBytes(32);
-        var token = RandomNumberGenerator.GetBytes(32);
-        var code = RandomNumberGenerator.GetBytes(32);
-        (await store.TryCreateAsync(phone, token, code, default)).Should().BeTrue();
-
-        await using var connection = new SqlConnection(ConnectionString());
-        await connection.OpenAsync();
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT DATEDIFF(SECOND, DateCreated, ExpiresAt) FROM dbo.tblOtpRequest WHERE TokenHash = @token";
-        command.Parameters.Add("@token", SqlDbType.Binary, 32).Value = token;
-        (await command.ExecuteScalarAsync()).Should().Be(300);
-
-        command.CommandText = "UPDATE dbo.tblOtpRequest SET ExpiresAt = DATEADD(SECOND, -1, SYSUTCDATETIME()) WHERE TokenHash = @token";
-        (await command.ExecuteNonQueryAsync()).Should().Be(1);
-        (await store.TryVerifyAsync(phone, token, code, default)).Should().BeFalse();
-
-        var freshToken = RandomNumberGenerator.GetBytes(32);
-        (await store.TryCreateAsync(phone, freshToken, code, default)).Should().BeTrue();
-        (await store.TryVerifyAsync(phone, freshToken, code, default)).Should().BeTrue();
-    }
-
-    [SqlServerFact]
-    public async Task Concurrent_otp_requests_reserve_only_three_slots_per_hour()
-    {
-        var store = CreateOtpStore();
-        var phone = RandomNumberGenerator.GetBytes(32);
-        var results = await Task.WhenAll(Enumerable.Range(0, 4)
-            .Select(_ => store.TryCreateAsync(phone, RandomNumberGenerator.GetBytes(32), RandomNumberGenerator.GetBytes(32), default)));
-        results.Count(result => result).Should().Be(3);
-
-        await using var connection = new SqlConnection(ConnectionString());
-        await connection.OpenAsync();
-        using var command = connection.CreateCommand();
-        command.CommandText = "UPDATE dbo.tblOtpRequest SET DateCreated = DATEADD(MINUTE, -61, SYSUTCDATETIME()) WHERE PhoneNumberHash = @phone";
-        command.Parameters.Add("@phone", SqlDbType.Binary, 32).Value = phone;
-        (await command.ExecuteNonQueryAsync()).Should().Be(3);
-        (await store.TryCreateAsync(phone, RandomNumberGenerator.GetBytes(32), RandomNumberGenerator.GetBytes(32), default)).Should().BeTrue();
-    }
-
-    [SqlServerFact]
-    public async Task Otp_purge_hard_deletes_rows_older_than_cutoff_and_keeps_fresh_rows()
-    {
-        var store = CreateOtpStore();
-        var phone = RandomNumberGenerator.GetBytes(32);
-        var oldToken = RandomNumberGenerator.GetBytes(32);
-        var freshToken = RandomNumberGenerator.GetBytes(32);
-        (await store.TryCreateAsync(phone, oldToken, RandomNumberGenerator.GetBytes(32), default)).Should().BeTrue();
-        (await store.TryCreateAsync(phone, freshToken, RandomNumberGenerator.GetBytes(32), default)).Should().BeTrue();
-
-        await using var connection = new SqlConnection(ConnectionString());
-        await connection.OpenAsync();
-        using var command = connection.CreateCommand();
-        command.CommandText = "UPDATE dbo.tblOtpRequest SET DateCreated = DATEADD(HOUR, -25, SYSUTCDATETIME()) WHERE TokenHash = @old";
-        command.Parameters.Add("@old", SqlDbType.Binary, 32).Value = oldToken;
-        (await command.ExecuteNonQueryAsync()).Should().Be(1);
-
-        var removed = await store.PurgeBatchOlderThanAsync(DateTime.UtcNow.AddHours(-24), 5000, default);
-        removed.Should().BeGreaterThanOrEqualTo(1);
-
-        command.CommandText = "SELECT COUNT(1) FROM dbo.tblOtpRequest WHERE TokenHash IN (@old, @fresh)";
-        command.Parameters.Add("@fresh", SqlDbType.Binary, 32).Value = freshToken;
-        (await command.ExecuteScalarAsync()).Should().Be(1, "only the fresh challenge survives");
-    }
-
     [SqlServerTheory]
     [InlineData(30, -20)]
     [InlineData(-30, 20)]
@@ -139,9 +71,6 @@ public sealed class SqlServerRulesTests
             ReferenceType = "Test", CreatedByUserId = profile.UserId
         };
     }
-
-    private static SqlOtpStore CreateOtpStore() => new(new FamilyFirstDatabase(new ConfigurationBuilder().AddInMemoryCollection(
-        new Dictionary<string, string?> { ["ConnectionStrings:SqlServer"] = ConnectionString() }).Build()));
 
     private static string ConnectionString() => SqlTestDatabase.ConnectionString();
 

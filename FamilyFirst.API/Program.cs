@@ -49,7 +49,7 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddScoped<ValidationFilter>();
 builder.Services.AddScoped<FamilyModuleVisibilityFilter>();
-builder.Services.AddValidatorsFromAssemblyContaining<SendOtpRequestValidator>();
+builder.Services.AddValidatorsFromAssemblyContaining<LoginWithPinRequestValidator>();
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<ValidationFilter>();
@@ -63,10 +63,29 @@ builder.Services.AddHostedService<NotificationDeliveryWorker>();
 builder.Services.AddHostedService<MorningDigestWorker>();
 builder.Services.AddHostedService<EveningDigestWorker>();
 builder.Services.AddHostedService<WeeklyDigestWorker>();
-builder.Services.AddHostedService<OtpCleanupWorker>();
+// FF-175: family voice-call signalling (SignalR). Calls carry only who calls whom and WebRTC setup messages.
+builder.Services.AddSignalR();
+// The hub's WebSocket URL carries the access token in its query string; the default request log line would print it.
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+builder.Services.AddSingleton<Microsoft.AspNetCore.SignalR.IUserIdProvider, FamilyFirst.API.Hubs.CallUserIdProvider>();
+builder.Services.AddSingleton<FamilyFirst.API.Hubs.CallTimeouts>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
+        // Browsers cannot set an Authorization header on a WebSocket: the hub takes the token from the query string.
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var token = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/hubs/call"))
+                {
+                    context.Token = token;
+                }
+
+                return Task.CompletedTask;
+            }
+        };
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -108,13 +127,6 @@ if (!IntegrationSettings.IsConfigured(app.Configuration["Fcm:ProjectId"])
     app.Logger.LogWarning("FCM requires Fcm:ProjectId and a service account to deliver push notifications.");
 }
 
-if (!app.Environment.IsDevelopment()
-    && (!IntegrationSettings.IsConfigured(app.Configuration["Otp:ApiKey"])
-        || !IntegrationSettings.IsConfigured(app.Configuration["Otp:TemplateId"])))
-{
-    app.Logger.LogWarning("OTP delivery requires Otp:ApiKey and Otp:TemplateId outside Development.");
-}
-
 if (!IntegrationSettings.IsConfigured(app.Configuration["Aws:BucketName"])
     || !IntegrationSettings.IsConfigured(app.Configuration["Aws:Region"]))
 {
@@ -123,7 +135,6 @@ if (!IntegrationSettings.IsConfigured(app.Configuration["Aws:BucketName"])
 
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseMiddleware<RequestLoggingMiddleware>();
-app.UseMiddleware<RateLimitingMiddleware>();
 app.UseHttpsRedirection();
 app.UseCors();
 app.UseRateLimiter();
@@ -131,6 +142,7 @@ app.UseAuthentication();
 app.UseMiddleware<MaintenanceModeMiddleware>();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<FamilyFirst.API.Hubs.CallHub>("/hubs/call");
 
 app.Run();
 

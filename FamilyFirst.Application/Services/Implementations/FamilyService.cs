@@ -1,4 +1,5 @@
 using FamilyFirst.Application.Common.Exceptions;
+using FamilyFirst.Application.DTOs.Admin;
 using FamilyFirst.Application.DTOs.Family;
 using FamilyFirst.Application.Services.Interfaces;
 using FamilyFirst.Domain.Entities;
@@ -71,6 +72,62 @@ public sealed class FamilyService : IFamilyService
         return response;
     }
 
+    public async Task<AdminCreateFamilyResponse> AdminCreateFamilyAsync(string? currentUserRole, AdminCreateFamilyRequest request, CancellationToken cancellationToken)
+    {
+        await EnsureSuperAdminAsync(currentUserRole, FamilyFirstPermission.CreateUpdate, cancellationToken);
+
+        var phoneNumber = NormalizePhoneNumber(request.AdminPhoneNumber);
+        if (await _userRepository.GetByPhoneNumberAsync(phoneNumber, cancellationToken) is not null)
+        {
+            // An existing account's PIN is never touched here; ask the family to use another number.
+            throw new ConflictException(await GetMessageAsync(FamilyFirstErrorCode.Duplicate_Record, cancellationToken));
+        }
+
+        var plan = await _familyRepository.GetPlanByCodeAsync(FreeTrialPlanCode, cancellationToken)
+            ?? throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.Not_Found, cancellationToken));
+        var joinCode = await GenerateUniqueJoinCodeAsync(cancellationToken);
+
+        var adminUser = new User
+        {
+            PhoneNumber = phoneNumber,
+            CountryCode = ExtractCountryCode(phoneNumber),
+            FullName = request.AdminName.Trim(),
+            IsActive = true,
+            PreferredLanguage = "en",
+            PinHash = Common.Security.PinHasher.Hash(request.Pin)
+        };
+        var family = CreateFamily(new CreateFamilyRequest { FamilyName = request.FamilyName, City = request.City }, Guid.Empty, plan, joinCode);
+        var subscription = CreateTrialSubscription(family.Id, plan);
+        var adminMember = CreateFamilyAdminMember(family.Id, adminUser.Id);
+
+        await _familyRepository.AddFamilyWithNewAdminAsync(adminUser, family, subscription, adminMember, cancellationToken);
+
+        var response = new AdminCreateFamilyResponse(family.Id, family.FamilyName, family.City, family.JoinCode, adminUser.Id, adminUser.FullName, adminUser.PhoneNumber);
+        // Never log the PIN itself.
+        LogApiCall(nameof(AdminCreateFamilyAsync), new { currentUserRole, request.FamilyName, request.City, AdminPhone = MaskPhoneNumber(phoneNumber) }, new { response.FamilyId, response.AdminUserId });
+        return response;
+    }
+
+    public async Task<bool> AdminSetFamilyAdminPinAsync(string? currentUserRole, Guid familyId, SetMemberPinRequest request, CancellationToken cancellationToken)
+    {
+        await EnsureSuperAdminAsync(currentUserRole, FamilyFirstPermission.CreateUpdate, cancellationToken);
+
+        _ = await GetFamilyOrThrowAsync(familyId, cancellationToken);
+        var members = await _familyMemberRepository.ListActiveByFamilyAsync(familyId, cancellationToken);
+        var admin = members.FirstOrDefault(member => member.Role == UserRole.FamilyAdmin && member.User is not null)
+            ?? throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.User_Not_Found, cancellationToken));
+
+        var adminUser = admin.User!;
+        adminUser.PinHash = Common.Security.PinHasher.Hash(request.Pin);
+        adminUser.PinChangedAt = null;
+        adminUser.FailedLoginAttemptCount = 0;
+        adminUser.LockoutUntil = null;
+        await _userRepository.UpdateAsync(adminUser, cancellationToken);
+
+        LogApiCall(nameof(AdminSetFamilyAdminPinAsync), new { currentUserRole, familyId }, new { Updated = true });
+        return true;
+    }
+
     public async Task<FamilyDto> GetFamilyAsync(Guid currentUserId, Guid familyId, CancellationToken cancellationToken)
     {
         await EnsureFamilyMemberAsync(currentUserId, familyId, cancellationToken);
@@ -119,14 +176,23 @@ public sealed class FamilyService : IFamilyService
             throw new ConflictException(await GetMessageAsync(FamilyFirstErrorCode.Duplicate_Record, cancellationToken));
         }
 
-        user ??= new User
+        if (user is null)
         {
-            PhoneNumber = phoneNumber,
-            CountryCode = ExtractCountryCode(phoneNumber),
-            IsActive = true,
-            PreferredLanguage = "en"
-        };
-        user.FullName = request.FullName.Trim();
+            // FF-174: the FamilyAdmin gives the new member their first PIN. An existing account keeps its own PIN.
+            user = new User
+            {
+                PhoneNumber = phoneNumber,
+                CountryCode = ExtractCountryCode(phoneNumber),
+                IsActive = true,
+                PreferredLanguage = "en",
+                PinHash = Common.Security.PinHasher.Hash(request.Pin)
+            };
+            user.FullName = request.FullName.Trim();
+        }
+        else
+        {
+            user.FullName = request.FullName.Trim();
+        }
 
         var familyMember = new FamilyMember
         {
@@ -198,15 +264,15 @@ public sealed class FamilyService : IFamilyService
     }
 
     /// <summary>
-    /// Parent / FamilyAdmin sets or resets the 4-digit PIN of a Child or Elder in the same family
-    /// (replaces the Development-only default PIN). Clears any PIN/password lockout on that user.
-    /// Permission: Authentication·CreateUpdate (account credential management) + role gate below.
+    /// FF-174: the FamilyAdmin sets or resets the 6-digit PIN of any other member of the same family, and shares it.
+    /// Clears the lockout and the once-a-day limit so the member can change it straight away.
+    /// Permission: Authentication·CreateUpdate (account credential management) + FamilyAdmin only.
     /// </summary>
     public async Task<bool> SetMemberPinAsync(Guid currentUserId, Guid familyId, Guid memberId, SetMemberPinRequest request, CancellationToken cancellationToken)
     {
         var currentMember = await EnsureFamilyMemberAsync(currentUserId, familyId, cancellationToken);
 
-        if (currentMember.Role is not UserRole.Parent and not UserRole.FamilyAdmin)
+        if (currentMember.Role is not UserRole.FamilyAdmin)
         {
             throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Permission_Denied, cancellationToken));
         }
@@ -218,16 +284,20 @@ public sealed class FamilyService : IFamilyService
 
         var target = await GetFamilyMemberOrThrowAsync(memberId, familyId, cancellationToken);
 
-        if (target.Role is not UserRole.Child and not UserRole.Elder)
-        {
-            // PIN sign-in exists only for Children and Elders (business rules 11/12).
-            throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Permission_Denied, cancellationToken));
-        }
-
         var targetUser = target.User
             ?? throw new NotFoundException(await GetMessageAsync(FamilyFirstErrorCode.User_Not_Found, cancellationToken));
 
+        if (targetUser.Id == currentUserId)
+        {
+            // Own PIN: use the change-PIN flow (needs the current PIN and follows the once-a-day rule).
+            throw new ValidationException(new Dictionary<string, string[]>
+            {
+                [nameof(SetMemberPinRequest.Pin)] = new[] { "Use Change PIN in your profile to change your own PIN." }
+            });
+        }
+
         targetUser.PinHash = Common.Security.PinHasher.Hash(request.Pin);
+        targetUser.PinChangedAt = null;
         targetUser.FailedLoginAttemptCount = 0;
         targetUser.LockoutUntil = null;
         await _userRepository.UpdateAsync(targetUser, cancellationToken);
@@ -444,6 +514,15 @@ public sealed class FamilyService : IFamilyService
         if (role == UserRole.SuperAdmin || !Enum.IsDefined(role))
         {
             throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Invalid_Role, cancellationToken));
+        }
+    }
+
+    private async Task EnsureSuperAdminAsync(string? currentUserRole, FamilyFirstPermission permission, CancellationToken cancellationToken)
+    {
+        if (!Enum.TryParse<UserRole>(currentUserRole, true, out var role) || role != UserRole.SuperAdmin
+            || !await _permissionService.CheckAsync(role, FamilyFirstModule.AdminConfiguration, permission, cancellationToken))
+        {
+            throw new ForbiddenAccessException(await GetMessageAsync(FamilyFirstErrorCode.Permission_Denied, cancellationToken));
         }
     }
 

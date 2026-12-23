@@ -13,10 +13,12 @@ namespace FamilyFirst.API.Controllers;
 public sealed class AdminController : ControllerBase
 {
     private readonly IAdminService _adminService;
+    private readonly IFamilyService _familyService;
 
-    public AdminController(IAdminService adminService)
+    public AdminController(IAdminService adminService, IFamilyService familyService)
     {
         _adminService = adminService;
+        _familyService = familyService;
     }
 
     [HttpGet("dashboard")]
@@ -33,6 +35,27 @@ public sealed class AdminController : ControllerBase
     {
         var families = await _adminService.SearchFamiliesAsync(GetCurrentUserRole(), request, cancellationToken);
         return Ok(ApiResponse<PaginatedList<AdminFamilySummaryDto>>.Success(families));
+    }
+
+    /// <summary>FF-174: the SuperAdmin adds a family with its FamilyAdmin and first 6-digit PIN.</summary>
+    [HttpPost("families")]
+    public async Task<ActionResult<ApiResponse<AdminCreateFamilyResponse>>> CreateFamily(
+        AdminCreateFamilyRequest request,
+        CancellationToken cancellationToken)
+    {
+        var created = await _familyService.AdminCreateFamilyAsync(GetCurrentUserRole(), request, cancellationToken);
+        return Ok(ApiResponse<AdminCreateFamilyResponse>.Success(created, "Family added."));
+    }
+
+    /// <summary>FF-174: the SuperAdmin sets or resets the FamilyAdmin's PIN (shares it; the admin changes it after signing in).</summary>
+    [HttpPut("families/{familyId:guid}/admin-pin")]
+    public async Task<ActionResult<ApiResponse<bool>>> SetFamilyAdminPin(
+        Guid familyId,
+        FamilyFirst.Application.DTOs.Family.SetMemberPinRequest request,
+        CancellationToken cancellationToken)
+    {
+        var updated = await _familyService.AdminSetFamilyAdminPinAsync(GetCurrentUserRole(), familyId, request, cancellationToken);
+        return Ok(ApiResponse<bool>.Success(updated, "FamilyAdmin PIN updated."));
     }
 
     [HttpGet("families/{familyId:guid}")]

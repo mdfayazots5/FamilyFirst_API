@@ -23,37 +23,13 @@ public sealed class AuthController : ControllerBase
     [HttpPost("login")]
     [EnableRateLimiting(AuthRateLimiting.CredentialPolicy)]
     [AllowAnonymous]
-    public async Task<ActionResult<ApiResponse<AuthResponse>>> LoginWithPassword(
-        LoginWithPasswordRequest request,
+    public async Task<ActionResult<ApiResponse<AuthResponse>>> LoginWithPin(
+        LoginWithPinRequest request,
         CancellationToken cancellationToken)
     {
-        var response = await _authService.LoginWithPasswordAsync(request, cancellationToken);
+        var response = await _authService.LoginWithPinAsync(request, cancellationToken);
 
         return Ok(ApiResponse<AuthResponse>.Success(response, "Login successful."));
-    }
-
-    [HttpPost("send-otp")]
-    [EnableRateLimiting(AuthRateLimiting.CredentialPolicy)]
-    [AllowAnonymous]
-    public async Task<ActionResult<ApiResponse<SendOtpResponse>>> SendOtp(
-        SendOtpRequest request,
-        CancellationToken cancellationToken)
-    {
-        var response = await _authService.SendOtpAsync(request, cancellationToken);
-
-        return Ok(ApiResponse<SendOtpResponse>.Success(response, "OTP sent."));
-    }
-
-    [HttpPost("verify-otp")]
-    [EnableRateLimiting(AuthRateLimiting.CredentialPolicy)]
-    [AllowAnonymous]
-    public async Task<ActionResult<ApiResponse<AuthResponse>>> VerifyOtp(
-        VerifyOtpRequest request,
-        CancellationToken cancellationToken)
-    {
-        var response = await _authService.VerifyOtpAsync(request, cancellationToken);
-
-        return Ok(ApiResponse<AuthResponse>.Success(response, "OTP verified."));
     }
 
     [HttpPost("refresh-token")]
@@ -87,18 +63,6 @@ public sealed class AuthController : ControllerBase
         var response = await _authService.SetPinAsync(GetCurrentUserId(), request, cancellationToken);
 
         return Ok(ApiResponse<bool>.Success(response, "PIN set."));
-    }
-
-    [HttpPost("verify-pin")]
-    [EnableRateLimiting(AuthRateLimiting.CredentialPolicy)]
-    [AllowAnonymous]
-    public async Task<ActionResult<ApiResponse<AuthResponse>>> VerifyPin(
-        VerifyPinRequest request,
-        CancellationToken cancellationToken)
-    {
-        var response = await _authService.VerifyPinAsync(request, cancellationToken);
-
-        return Ok(ApiResponse<AuthResponse>.Success(response, "PIN verified."));
     }
 
     [HttpGet("me")]

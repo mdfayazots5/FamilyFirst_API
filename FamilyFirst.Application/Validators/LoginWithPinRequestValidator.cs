@@ -1,12 +1,13 @@
 using FamilyFirst.Application.Common.Models;
 using FamilyFirst.Application.DTOs.Auth;
+using FamilyFirst.Application.Services.Interfaces;
 using FluentValidation;
 
 namespace FamilyFirst.Application.Validators;
 
-public sealed class LoginWithPasswordRequestValidator : AbstractValidator<LoginWithPasswordRequest>
+public sealed class LoginWithPinRequestValidator : AbstractValidator<LoginWithPinRequest>
 {
-    public LoginWithPasswordRequestValidator()
+    public LoginWithPinRequestValidator(IRegexRuleProvider? rules = null)
     {
         RuleFor(request => request.PhoneNumber)
             .NotEmpty()
@@ -17,7 +18,10 @@ public sealed class LoginWithPasswordRequestValidator : AbstractValidator<LoginW
             .Must(value => string.IsNullOrWhiteSpace(value) || value.Trim() == IndianPhoneNumber.CountryCode)
             .WithMessage("Only Indian phone numbers (+91) are supported.");
 
-        RuleFor(request => request.Password)
-            .NotEmpty();
+        // Shape only (6 digits). Trivial PINs are refused when a PIN is set, not at sign-in.
+        RuleFor(request => request.Pin)
+            .NotEmpty()
+            .Must(pin => PinValidator.IsSixDigits(rules, "VerifyPin", pin))
+            .WithMessage(PinValidator.FormatMessage);
     }
 }

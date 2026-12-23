@@ -6,19 +6,14 @@ namespace FamilyFirst.Application.Services.Interfaces;
 
 public interface IAuthService
 {
-    Task<SendOtpResponse> SendOtpAsync(SendOtpRequest request, CancellationToken cancellationToken);
-
-    Task<AuthResponse> VerifyOtpAsync(VerifyOtpRequest request, CancellationToken cancellationToken);
-
-    Task<AuthResponse> LoginWithPasswordAsync(LoginWithPasswordRequest request, CancellationToken cancellationToken);
+    /// <summary>The one sign-in for every role: mobile number + 6-digit PIN (FF-174).</summary>
+    Task<AuthResponse> LoginWithPinAsync(LoginWithPinRequest request, CancellationToken cancellationToken);
 
     Task<AuthResponse> RefreshTokenAsync(RefreshTokenRequest request, CancellationToken cancellationToken);
 
     Task<bool> RevokeTokenAsync(RevokeTokenRequest request, CancellationToken cancellationToken);
 
     Task<bool> SetPinAsync(Guid currentUserId, SetPinRequest request, CancellationToken cancellationToken);
-
-    Task<AuthResponse> VerifyPinAsync(VerifyPinRequest request, CancellationToken cancellationToken);
 
     Task<CurrentUserDto> GetCurrentUserAsync(ClaimsPrincipal principal, CancellationToken cancellationToken);
 }

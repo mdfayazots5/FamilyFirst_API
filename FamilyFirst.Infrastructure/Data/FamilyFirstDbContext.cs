@@ -95,6 +95,8 @@ public sealed class FamilyFirstDbContext : DbContext
 
     public DbSet<SosEvent> SosEvents => Set<SosEvent>();
 
+    public DbSet<VoiceCall> VoiceCalls => Set<VoiceCall>();
+
     public DbSet<LocationSharingConsent> LocationSharingConsents => Set<LocationSharingConsent>();
 
     public DbSet<FinanceConsent>          FinanceConsents          => Set<FinanceConsent>();

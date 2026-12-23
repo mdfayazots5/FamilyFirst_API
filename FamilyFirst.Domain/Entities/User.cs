@@ -34,5 +34,8 @@ public sealed class User : BaseEntity
 
     public DateTime? LockoutUntil { get; set; }
 
+    /// <summary>When the user last changed their own PIN (null = never, or reset by an admin). FF-174: one own change per 24 hours.</summary>
+    public DateTime? PinChangedAt { get; set; }
+
     public ICollection<RefreshToken> RefreshTokens { get; } = new List<RefreshToken>();
 }

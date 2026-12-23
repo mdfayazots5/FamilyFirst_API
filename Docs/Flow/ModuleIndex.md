@@ -13,8 +13,9 @@ FamilyFirst is one project, so there are no Level 1 / Level 2 groupings (founder
 
 | Keyword / Topic | ProjectOverview.md Section | Subsection |
 |---|---|---|
-| login, OTP, PIN, JWT, refresh token, auth | Section 2 | 2.2 Key APIs |
-| OTP rate limit, token expiry | Section 2 | 2.4 Business Rules |
+| login, PIN (mobile + 6-digit), once-a-day PIN change, JWT, refresh token, auth | Section 2 | 2.2 Key APIs |
+| voice call, call, ring, WebRTC, SignalR, missed call | Section 2 | 2.5b Family Voice Call |
+| PIN lockout, once-per-24-hours PIN change, token expiry | Section 2 | 2.4 Business Rules |
 | auth flow, login flow, PIN flow, child/elder device hand-over, India-only phone, English-only | Section 2 | 2.4 rule 0 · 2.5 Flow 6a |
 | family creation, family setup | Section 3 | 3.2 Key APIs |
 | add member, invite member, join code (REMOVED 2026-11-22) | Section 3 | 3.2 Key APIs (removal notice at top) |

@@ -11,31 +11,33 @@ public sealed class SetPinRequestValidator : AbstractValidator<SetPinRequest>
         RuleFor(request => request.Pin)
             .NotEmpty()
             .Must(pin => PinValidator.IsValid(rules, "SetPin", pin))
-            .WithMessage("PIN must be exactly 4 numeric digits and cannot use repeated digits.");
-    }
-}
-
-public sealed class VerifyPinRequestValidator : AbstractValidator<VerifyPinRequest>
-{
-    public VerifyPinRequestValidator(IRegexRuleProvider? rules = null)
-    {
-        RuleFor(request => request.UserId)
-            .NotEmpty();
-
-        RuleFor(request => request.Pin)
-            .NotEmpty()
-            .Must(pin => PinValidator.IsValid(rules, "VerifyPin", pin))
-            .WithMessage("PIN must be exactly 4 numeric digits and cannot use repeated digits.");
+            .WithMessage(PinValidator.StrongPinMessage);
     }
 }
 
 internal static class PinValidator
 {
-    public static bool IsValid(IRegexRuleProvider? rules, string method, string pin)
+    public const string FormatMessage = "PIN must be exactly 6 numeric digits.";
+
+    public const string StrongPinMessage =
+        "PIN must be exactly 6 numeric digits, not all the same digit, and not 123456 or 654321.";
+
+    private static readonly HashSet<string> BannedPins = new(StringComparer.Ordinal) { "123456", "654321" };
+
+    /// <summary>Six digits (the rule is read from the database when present; this is the fallback).</summary>
+    public static bool IsSixDigits(IRegexRuleProvider? rules, string method, string? pin)
     {
         return pin is not null
-            && DatabaseRegex.Matches(rules, method, "Pin", pin, @"\A\d{4}\z")
-            && pin.Distinct().Count() > 1;
+            && pin.Length == 6
+            && DatabaseRegex.Matches(rules, method, "Pin", pin, @"\A\d{6}\z");
+    }
+
+    /// <summary>A PIN that may be set: six digits, not all the same digit, not a plain sequence.</summary>
+    public static bool IsValid(IRegexRuleProvider? rules, string method, string? pin)
+    {
+        return IsSixDigits(rules, method, pin)
+            && pin!.Distinct().Count() > 1
+            && !BannedPins.Contains(pin);
     }
 }
 
@@ -46,6 +48,6 @@ public sealed class SetMemberPinRequestValidator : AbstractValidator<FamilyFirst
         RuleFor(request => request.Pin)
             .NotEmpty()
             .Must(pin => PinValidator.IsValid(rules, "SetPin", pin))
-            .WithMessage("PIN must be exactly 4 numeric digits and cannot use repeated digits.");
+            .WithMessage(PinValidator.StrongPinMessage);
     }
 }
